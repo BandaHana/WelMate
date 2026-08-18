@@ -17,3 +17,9 @@ wheels/
 
 # Streamlit
 .streamlit/
+
+# MacOS
+.DS_Store
+
+#Agent
+.claude
