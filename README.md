@@ -1,4 +1,4 @@
-# FinAca 西索财学 · WelMate 财伴
+# WelMate 财伴
 
 > 成长陪伴式个人理财助手（AI Agent）
 
@@ -10,13 +10,13 @@
 
 ## 一、项目简介
 
-FinAca 是一个「对话交互 + 引导推荐」双模驱动的个人理财学习助手，前后端分离，`main.py` 一键同时拉起 FastAPI 后端与 Streamlit 前端。
+WelMate（财伴）是一个「对话交互 + 引导推荐」双模驱动的个人理财学习助手，前后端分离，`main.py` 一键同时拉起 FastAPI 后端与 Streamlit 前端。
 
 共四个学习模块，覆盖从零基础到投资实操的学习闭环：
 
 | 模块 | 说明 | 状态 |
 |------|------|------|
-| 📚 **基础理财认知** | 半引导式 AI 知识学习，接入了 **710 条本地知识库** | ✅ 已接入知识库 |
+| 📚 **基础理财认知** | 半引导式 AI 知识学习，**710 条知识库已全量入库 SQLite** | ✅ 已接入知识库+数据库 |
 | 🎓 **进阶理财学习** | 聚合知名金融博主的选股/基金经验 | ✅ |
 | 🎯 **模拟案例判断** | 复盘历史金融案例、作答评分 | ⚠️ 后端有，前端占位 |
 | 📊 **理财决策辅助** | 模拟买卖时机分析、研报解析 | ⚠️ 后端有，前端占位 |
@@ -27,7 +27,7 @@ FinAca 是一个「对话交互 + 引导推荐」双模驱动的个人理财学�
 
 - **后端**：FastAPI + SQLAlchemy + OpenAI-兼容客户端（DeepSeek）
 - **前端**：Streamlit（多页导航）
-- **知识库**：本地 JSONL 结构化知识源（知识卡片/问答对/RAG 切块/通俗话术）
+- **存储**：SQLite（知识库四张结构化表，启动时自动从 JSONL 全量入库）
 - **依赖管理**：`venv` + `pip` / `uv`（见 `pyproject.toml`）
 
 ---
@@ -84,14 +84,16 @@ STREAMLIT_PORT=8501
 ├── main.py                        # 一键启动入口（同时拉起前后端）
 ├── pyproject.toml                 # 依赖清单
 ├── backend/
-│   ├── app.py                     # FastAPI 应用入口，注册 5 组路由
+│   ├── app.py                     # FastAPI 应用入口，注册 5 组路由，启动时建表+入库
 │   ├── config.py                  # 配置（读 .env）
 │   ├── database.py                # SQLAlchemy 引擎 + 建表
+│   ├── models.py                  # 知识库四张结构化表模型
+│   ├── seed_knowledge.py          # JSONL → SQLite 全量入库（幂等）
 │   ├── services/llm.py            # DeepSeek 大模型封装（流式/非流式）
 │   └── modules/
 │       ├── learning/              # 模块1：基础认知
-│       │   ├── knowledge.py       # 知识库 loader（解析 JSONL）
-│       │   ├── knowledge_base/    # 知识库数据（all_knowledge_base.jsonl）
+│       │   ├── knowledge.py       # 知识库 loader（从数据库查询）
+│       │   ├── knowledge_base/    # 知识库原始源（all_knowledge_base.jsonl）
 │       │   ├── data.py            # 数据源薄封装
 │       │   └── router.py          # /recommend /chat
 │       ├── advanced/              # 模块2：进阶学习
@@ -108,10 +110,21 @@ STREAMLIT_PORT=8501
 
 ## 五、知识库接入说明（模块1）
 
-第一模块已从「写死的 5 条占位内容」升级为读取结构化知识库：
+第一模块已从「写死的 5 条占位内容」升级为 **JSONL → SQLite 全量入库** 的完整链路：
 
-- **数据**：`backend/modules/learning/knowledge_base/all_knowledge_base.jsonl`（710 条）
+```
+backend/modules/learning/knowledge_base/all_knowledge_base.jsonl
+        │  （seed_knowledge.py · 启动时表空才灌入 · 幂等）
+        ▼
+SQLite 四张结构化表：knowledge_card / qa_pair / rag_chunk / b_layer_insight
+        │  （knowledge.py 从数据库查询 + 渲染 + 检索）
+        ▼
+/recommend  /chat
+```
+
+- **JSONL 单源维护**：`.../knowledge_base/all_knowledge_base.jsonl`（710 条），改它+重启即重灌
 - **记录类型**：`knowledge_card` 知识卡片(289) / `qa_pair` 问答对(205) / `rag_chunk` RAG 切块(167) / `b_layer_insight` 通俗话术(49)
+- **四张表**：字段完整建模 + `raw_json` 存原始完整记录，保证全量无损
 - **知识来源分层**：
   - A-教材骨架：6 本权威教材精读（个人理财 / Investments / 货币金融学 / 金融市场基础知识 / 证券投资基金 / 西方经济学）
   - B-通俗读物：5 本通俗书的话术、比喻、误区
@@ -155,7 +168,7 @@ STREAMLIT_PORT=8501
 |------|------|------|
 | 前端打不开 / 后端接口 500 或空响应 | **后端没起来**（8000 未监听） | 检查 `pkill -f "uvicorn backend.app"` 后，用 `.venv/bin/python main.py` 重启；确认 venv 已装 uvicorn |
 | `Expecting value: line 1 column 1` | 前端拿到空响应 → 后端进程 down 或旧进程占用端口 | 重启后端；见上 |
-| 模块1 `/recommend` 无内容 | 知识库 JSONL 缺失或为空 | 确认 `knowledge_base/all_knowledge_base.jsonl` 存在 |
+| 模块1 `/recommend` 无内容 | 数据库没内容 | 删掉根目录 `finaca.db` 后重启，让启动时自动重灌知识库 |
 | Streamlit 起不来 | venv 缺 streamlit | `.venv/bin/pip install streamlit` |
 | 智能对话不可用 | 未配置 DeepSeek key | 在 `.env` 填 `DEEPSEEK_API_KEY` |
 

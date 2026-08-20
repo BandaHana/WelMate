@@ -1,78 +1,130 @@
 """
-知识库加载器 - 读取合并后的 all_knowledge_base.jsonl（710 条，四种类型）
+知识库加载器 - 从 SQLite 数据库读取（四张结构化表，全量已入库）。
+
+数据流：all_knowledge_base.jsonl --(seed:启动时)--> SQLite 四张表 --> 本模块查询。
 
 四种记录类型：
 - knowledge_card    知识卡片（289）—— 推荐 / 结构化讲解
 - qa_pair           问答对（205）  —— WebChat 检索
 - rag_chunk         RAG 切块（167）—— 预留检索增强
 - b_layer_insight   通俗书话术（49）—— 比喻/误区补充
-
-数据来源：/Users/mirrorjiang/Projects/WelMate/知识库输出/汇总/all_knowledge_base.jsonl
 """
 
 from __future__ import annotations
 
-import json
-from functools import lru_cache
-from pathlib import Path
 from typing import Any, Dict, List
 
-_KB_PATH = Path(__file__).parent / "knowledge_base" / "all_knowledge_base.jsonl"
+from ...database import SessionLocal
+from ...models import BLayerInsight, KnowledgeCard, QAPair, RAGChunk
 
 
-@lru_cache(maxsize=1)
-def load_all() -> List[Dict[str, Any]]:
-    """解析整份 JSONL，返回全部记录（一次加载后缓存）。
+# ── ORM 行 → 原始记录 dict（结构与 JSONL 源一致，供 render/search 使用）──
 
-    健壮性：单条坏数据跳过并告警，绝不因个别行格式问题让整个知识库
-    失效/接口 500（避免前端出现空响应 + undefined JSON 报错）。
-    """
-    records: List[Dict[str, Any]] = []
-    try:
-        with open(_KB_PATH, encoding="utf-8") as f:
-            for line_no, line in enumerate(f, 1):
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    records.append(json.loads(line))
-                except json.JSONDecodeError as e:
-                    print(f"[knowledge] 第 {line_no} 行 JSON 解析失败，已跳过: {e}")
-    except FileNotFoundError:
-        # 知识库缺失时优雅降级，避免整个模块崩溃
-        print(f"[knowledge] 未找到知识库文件: {_KB_PATH}")
-        return []
-    return records
+def _card_to_record(row: KnowledgeCard) -> Dict[str, Any]:
+    return {
+        "type": "knowledge_card",
+        "id": row.id,
+        "title": row.title,
+        "module_theme": row.module_theme,
+        "plain_definition": row.plain_definition,
+        "example": row.example,
+        "detail": row.detail,
+        "theory_source": row.theory_source,
+        "domestic_mapping": row.domestic_mapping,
+        "common_misconception": row.common_misconception,
+        "quiz": row.quiz,
+        "prev": row.prev,
+        "next": row.next,
+        "official_override": row.official_override,
+        "difficulty": row.difficulty,
+    }
 
 
-def _by_type(rec_type: str) -> List[Dict[str, Any]]:
-    return [r for r in load_all() if r.get("type") == rec_type]
+def _qa_to_record(row: QAPair) -> Dict[str, Any]:
+    return {
+        "type": "qa_pair",
+        "id": row.id,
+        "question": row.question,
+        "question_variants": row.question_variants or [],
+        "answer": row.answer,
+        "follow_up": row.follow_up or [],
+        "source": row.source,
+        "is_advice": row.is_advice,
+    }
 
+
+def _rag_to_record(row: RAGChunk) -> Dict[str, Any]:
+    return {
+        "type": "rag_chunk",
+        "id": row.id,
+        "source": row.source,
+        "topic_tags": row.topic_tags or [],
+        "summary": row.summary,
+        "text": row.text,
+    }
+
+
+def _bl_to_record(row: BLayerInsight) -> Dict[str, Any]:
+    return {
+        "type": "b_layer_insight",
+        "id": row.id,
+        "insight_type": row.insight_type,
+        "topic": row.topic,
+        "content": row.content,
+        "source": row.source,
+        "is_authoritative": row.is_authoritative,
+        "usage_note": row.usage_note,
+        "analogy": row.analogy,
+        "quote": row.quote,
+        "supplement_to": row.supplement_to,
+    }
+
+
+# ── 查询 ──
 
 def get_cards() -> List[Dict[str, Any]]:
     """所有知识卡片"""
-    return _by_type("knowledge_card")
+    with SessionLocal() as db:
+        return [_card_to_record(r) for r in db.query(KnowledgeCard).all()]
 
 
 def get_qa_pairs() -> List[Dict[str, Any]]:
     """所有问答对"""
-    return _by_type("qa_pair")
+    with SessionLocal() as db:
+        return [_qa_to_record(r) for r in db.query(QAPair).all()]
 
 
 def get_rag_chunks() -> List[Dict[str, Any]]:
-    """所有 RAG 切块（预留）"""
-    return _by_type("rag_chunk")
+    """所有 RAG 切块"""
+    with SessionLocal() as db:
+        return [_rag_to_record(r) for r in db.query(RAGChunk).all()]
+
+
+def get_b_layer() -> List[Dict[str, Any]]:
+    """所有通俗书话术"""
+    with SessionLocal() as db:
+        return [_bl_to_record(r) for r in db.query(BLayerInsight).all()]
 
 
 def get_theme_options() -> List[str]:
     """可选的学习主题（用于前端引导选项）"""
-    themes = []
-    for c in get_cards():
-        t = c.get("module_theme")
-        if t and t not in themes:
-            themes.append(t)
-    return themes
+    with SessionLocal() as db:
+        rows = db.query(KnowledgeCard.module_theme).distinct().all()
+    return [t for (t,) in rows if t]
 
+
+def get_counts() -> Dict[str, int]:
+    """各类型条数（便于校验「全量」是否入库）"""
+    with SessionLocal() as db:
+        return {
+            "knowledge_card": db.query(KnowledgeCard).count(),
+            "qa_pair": db.query(QAPair).count(),
+            "rag_chunk": db.query(RAGChunk).count(),
+            "b_layer_insight": db.query(BLayerInsight).count(),
+        }
+
+
+# ── 渲染（DB 记录 dict → .chat 返回形状）──
 
 def render_card(card: Dict[str, Any]) -> Dict[str, Any]:
     """把知识卡片渲染成 .chat 接口的 TopicResponse 形状（title/summary/content）"""
@@ -117,6 +169,8 @@ def render_qa(qa: Dict[str, Any]) -> Dict[str, Any]:
         "module_theme": "",
     }
 
+
+# ── 检索 ──
 
 def search(keyword: str) -> List[Dict[str, Any]]:
     """关键词检索：知识卡片(title/定义/讲解) + 问答对(问题/换说法)。

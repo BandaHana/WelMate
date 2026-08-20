@@ -1,7 +1,7 @@
 [project]
 name = "finaca-agent"
 version = "0.1.0"
-description = "FinAca 西索财学 - 成长陪伴式个人理财助手"
+description = "WelMate 财伴 - 成长陪伴式个人理财助手"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [

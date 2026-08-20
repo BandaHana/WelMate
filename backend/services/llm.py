@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-SYSTEM_PROMPT = """你是一位专业的、冷静的、客观的个人理财顾问，名叫"西索"。
+SYSTEM_PROMPT = """你是一位专业的、冷静的、客观的个人理财顾问，名叫"财伴"。
 你的回答必须：
 1. 通俗易懂，适合初学者理解。
 2. 包含必要的风险提示。

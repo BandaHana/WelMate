@@ -1,4 +1,4 @@
-"""FinAca 配置管理"""
+"""WelMate 配置管理"""
 
 import os
 from dotenv import load_dotenv
