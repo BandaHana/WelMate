@@ -43,6 +43,15 @@ def recommend_topics(count: int = 3, theme: str = ""):
         cards = [c for c in cards if c.get("module_theme") == theme]
     selected = random.sample(cards, min(count, len(cards)))
     topics = [TopicResponse(**render_card(c)) for c in selected]
+
+    # 兜底：知识库为空(文件缺失/全坏)时也给出可读提示，而非空列表
+    if not topics:
+        topics = [TopicResponse(
+            id="",
+            title="知识库暂不可用",
+            summary="知识库文件缺失或为空，请检查后端 knowledge_base/ 目录",
+            content="请确认 all_knowledge_base.jsonl 已就位后重启后端。",
+        )]
     return RecommendResponse(topics=topics)
 
 

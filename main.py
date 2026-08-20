@@ -7,6 +7,21 @@ import subprocess
 import sys
 import os
 import signal
+from pathlib import Path
+
+
+BASE_DIR = Path(__file__).resolve().parent
+
+
+def _resolve_python() -> str:
+    """优先使用项目内 .venv 的解释器（已装齐 fastapi/uvicorn/streamlit 等）。
+
+    避免：系统 python 只装了部分依赖，导致 uvicorn 或 streamlit 子进程起来即崩。
+    """
+    venv_python = BASE_DIR / ".venv" / "bin" / "python"
+    if venv_python.exists():
+        return str(venv_python)
+    return sys.executable
 
 
 def main():
@@ -28,18 +43,20 @@ def main():
     print(f"  前端页面:  http://localhost:{streamlit_port}")
     print("=" * 40)
 
+    python_cmd = _resolve_python()
+
     # 启动 FastAPI
     fastapi_proc = subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "backend.app:app",
+        [python_cmd, "-m", "uvicorn", "backend.app:app",
          "--host", "0.0.0.0", "--port", api_port, "--reload"],
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        # 继承 stdio：main.py 不读取子进程输出，PIPE 会导致后台长跑时管道阻塞/挂起
     )
 
     # 启动 Streamlit
     streamlit_proc = subprocess.Popen(
-        [sys.executable, "-m", "streamlit", "run", "frontend/app.py",
+        [python_cmd, "-m", "streamlit", "run", "frontend/app.py",
          "--server.port", streamlit_port, "--server.headless", "true"],
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        # 同上，继承 stdio
     )
 
     def cleanup(*_):

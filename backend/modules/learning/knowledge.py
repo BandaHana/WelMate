@@ -22,17 +22,25 @@ _KB_PATH = Path(__file__).parent / "knowledge_base" / "all_knowledge_base.jsonl"
 
 @lru_cache(maxsize=1)
 def load_all() -> List[Dict[str, Any]]:
-    """解析整份 JSONL，返回全部记录（一次加载后缓存）"""
+    """解析整份 JSONL，返回全部记录（一次加载后缓存）。
+
+    健壮性：单条坏数据跳过并告警，绝不因个别行格式问题让整个知识库
+    失效/接口 500（避免前端出现空响应 + undefined JSON 报错）。
+    """
     records: List[Dict[str, Any]] = []
     try:
         with open(_KB_PATH, encoding="utf-8") as f:
-            for line in f:
+            for line_no, line in enumerate(f, 1):
                 line = line.strip()
                 if not line:
                     continue
-                records.append(json.loads(line))
+                try:
+                    records.append(json.loads(line))
+                except json.JSONDecodeError as e:
+                    print(f"[knowledge] 第 {line_no} 行 JSON 解析失败，已跳过: {e}")
     except FileNotFoundError:
         # 知识库缺失时优雅降级，避免整个模块崩溃
+        print(f"[knowledge] 未找到知识库文件: {_KB_PATH}")
         return []
     return records
 
