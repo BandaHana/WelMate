@@ -12,7 +12,8 @@ Base = declarative_base()
 
 
 def init_db():
-    """启动时调用，自动创建所有表"""
+    """启动时调用，自动创建所有表（含知识库四张结构化表）"""
+    from . import models  # 导入以把模型注册进 Base.metadata
     Base.metadata.create_all(bind=engine)
 
 

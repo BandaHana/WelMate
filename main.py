@@ -1,5 +1,5 @@
 """
-FinAca 西索财学 - 一键启动入口
+WelMate 财伴 - 一键启动入口
 同时启动 FastAPI (后端) + Streamlit (前端)
 """
 
@@ -38,7 +38,7 @@ def main():
     api_port = os.getenv("API_PORT", "8000")
     streamlit_port = os.getenv("STREAMLIT_PORT", "8501")
 
-    print(f"🚀 启动 FinAca 西索财学")
+    print(f"🚀 启动 WelMate 财伴")
     print(f"  后端 API:  http://localhost:{api_port}")
     print(f"  前端页面:  http://localhost:{streamlit_port}")
     print("=" * 40)
