@@ -45,11 +45,11 @@ def analyze_stock(req: StockQuery):
     return StockAnalysis(
         symbol=req.symbol,
         name=req.name,
-        verdict="🟢 建议买入",
+        verdict="建议买入",
         reason="当前 PE 处于历史低位（15.2），低于行业平均（25.6），且近期有业绩支撑。",
         skills_used=[
-            "📌 ROE选股法（@财经林妹妹）— 连续5年ROE>15%",
-            "📌 估值百分位法（@银行螺丝钉）— 当前PE处于近5年30%分位",
+            "ROE选股法（@财经林妹妹）— 连续5年ROE>15%",
+            "估值百分位法（@银行螺丝钉）— 当前PE处于近5年30%分位",
         ],
         price=42.50,
         change_pct=+1.2,
@@ -84,5 +84,5 @@ def analyze_report(req: ReportRequest):
             "营收同比增长 15%，超预期",
             "新业务线增速达 40%，增长潜力大",
         ],
-        suggestion="✅ 建议持有，关注下季度毛利率数据，若持续改善可加仓。",
+        suggestion="建议持有，关注下季度毛利率数据，若持续改善可加仓。",
     )

@@ -131,22 +131,26 @@ def render_card(card: Dict[str, Any]) -> Dict[str, Any]:
     parts = [card.get("plain_definition", "")]
 
     if card.get("example"):
-        parts.append(f"\n**📌 例子**：{card['example']}")
+        parts.append(f"\n**示例**：{card['example']}")
     if card.get("detail"):
-        parts.append(f"\n**📖 详细讲解**：{card['detail']}")
+        parts.append(f"\n**深度解析**：{card['detail']}")
     if card.get("common_misconception"):
-        parts.append(f"\n**⚠️ 常见误区**：{card['common_misconception']}")
+        parts.append(f"\n**常见误区**：{card['common_misconception']}")
     if card.get("domestic_mapping"):
-        parts.append(f"\n**🧭 国内对应**：{card['domestic_mapping']}")
+        parts.append(f"\n**国内实践对照**：{card['domestic_mapping']}")
+
+    quiz_question = ""
+    quiz_answer = ""
+    quiz_explanation = ""
 
     quiz = card.get("quiz")
-    if isinstance(quiz, dict) and quiz.get("question") and quiz.get("answer"):
-        parts.append(f"\n**🎯 测验**：{quiz['question']}\n> 答案：{quiz['answer']}")
-        if quiz.get("explanation"):
-            parts.append(f"> 📝 {quiz['explanation']}")
+    if isinstance(quiz, dict) and quiz.get("question"):
+        quiz_question = quiz["question"]
+        quiz_answer = quiz.get("answer", "")
+        quiz_explanation = quiz.get("explanation", "")
+        parts.append(f"\n**测验**：{quiz_question}")
 
-    if card.get("theory_source"):
-        parts.append(f"\n**📚 理论出处**：{card['theory_source']}")
+    theory_source = card.get("theory_source", "")
 
     return {
         "id": card.get("id", ""),
@@ -155,6 +159,10 @@ def render_card(card: Dict[str, Any]) -> Dict[str, Any]:
         "content": "\n\n".join(parts),
         "difficulty": card.get("difficulty", ""),
         "module_theme": card.get("module_theme", ""),
+        "quiz_question": quiz_question,
+        "quiz_answer": quiz_answer,
+        "quiz_explanation": quiz_explanation,
+        "theory_source": theory_source,
     }
 
 
@@ -167,6 +175,10 @@ def render_qa(qa: Dict[str, Any]) -> Dict[str, Any]:
         "content": qa.get("answer", ""),
         "difficulty": "",
         "module_theme": "",
+        "quiz_question": "",
+        "quiz_answer": "",
+        "quiz_explanation": "",
+        "theory_source": "",
     }
 
 

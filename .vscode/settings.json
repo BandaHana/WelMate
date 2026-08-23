@@ -1,0 +1,8 @@
+{
+  // 固定 Python 解释器为项目 venv，避免 VSCode 误用系统 python（无依赖会导致后端挂死）
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
+  // 打开文件默认自动激活 venv 作为终端解释器
+  "python.terminal.activateEnvironment": true,
+  // 保存文件时自动 lint（可选，装上 ruff/flake8 才生效）
+  "python.linting.enabled": false
+}
