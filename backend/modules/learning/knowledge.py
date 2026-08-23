@@ -131,13 +131,13 @@ def render_card(card: Dict[str, Any]) -> Dict[str, Any]:
     parts = [card.get("plain_definition", "")]
 
     if card.get("example"):
-        parts.append(f"\n**例子**：{card['example']}")
+        parts.append(f"\n**示例**：{card['example']}")
     if card.get("detail"):
-        parts.append(f"\n**详细讲解**：{card['detail']}")
+        parts.append(f"\n**深度解析**：{card['detail']}")
     if card.get("common_misconception"):
         parts.append(f"\n**常见误区**：{card['common_misconception']}")
     if card.get("domestic_mapping"):
-        parts.append(f"\n**国内对应**：{card['domestic_mapping']}")
+        parts.append(f"\n**国内实践对照**：{card['domestic_mapping']}")
 
     quiz_question = ""
     quiz_answer = ""
