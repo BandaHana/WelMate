@@ -1,17 +1,17 @@
-"""FinAca 西索财学 - Streamlit 主入口"""
+"""WelMate 财伴 - Streamlit 主入口"""
 
 import streamlit as st
 
 st.set_page_config(
-    page_title="FinAca 西索财学",
+    page_title="WelMate 财伴",
     page_icon="💰",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 # ── 侧边栏导航 ──
-st.sidebar.markdown("# 💰 FinAca")
-st.sidebar.markdown("##### 西索财学 — 成长陪伴式理财助手")
+st.sidebar.markdown("# 💰 WelMate")
+st.sidebar.markdown("##### 财伴 — 成长陪伴式理财助手")
 st.sidebar.divider()
 
 # 使用 st.navigation 多页导航
