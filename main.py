@@ -28,18 +28,16 @@ def main():
     print(f"  前端页面:  http://localhost:{streamlit_port}")
     print("=" * 40)
 
-    # 启动 FastAPI
+    # 启动 FastAPI（stdout 直接继承终端，避免管道缓冲区填满导致子进程冻结）
     fastapi_proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "backend.app:app",
          "--host", "0.0.0.0", "--port", api_port, "--reload"],
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
     )
 
     # 启动 Streamlit
     streamlit_proc = subprocess.Popen(
         [sys.executable, "-m", "streamlit", "run", "frontend/app.py",
          "--server.port", streamlit_port, "--server.headless", "true"],
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
     )
 
     def cleanup(*_):

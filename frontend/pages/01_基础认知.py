@@ -1,27 +1,108 @@
-"""模块1: 基础理财认知 - 半引导式AI知识学习"""
+"""模块1: 基础理财认知 - 半引导式AI知识学习 + AI 智能问答"""
 
 import streamlit as st
 import httpx
 
-API_BASE = "http://localhost:8000/api/v1/learning"
+LEARNING_API = "http://localhost:8000/api/v1/learning"
+CHAT_API = "http://localhost:8000/api/v1/chat"
 
-st.title("📚 基础理财认知")
-st.markdown("> 半引导式 AI 知识学习 · 知识源自经典理财教材")
+# ═══════════ 顶部：标题（左） + AI 智能问答（右，搜索框样式，对话后展开） ═══════════
+top_left, top_right = st.columns([1, 1], gap="medium")
+
+with top_left:
+    st.title("📚 基础理财认知")
+    st.markdown("> 半引导式 AI 知识学习 · 知识源自经典理财教材")
+
+with top_right:
+    st.subheader("🤖 AI 智能问答")
+    st.caption("「西索」在线 · 任何金融/理财问题都可以问我")
+
+    # ── AI 对话状态 ──
+    if "ai_chat_history" not in st.session_state:
+        st.session_state.ai_chat_history = []  # [(role, content), ...]
+    if "ai_q_key" not in st.session_state:
+        st.session_state.ai_q_key = 0  # 每次发送后自增，清空输入条
+    if "ai_expander" not in st.session_state:
+        st.session_state.ai_expander = False  # 对话区折叠状态
+
+    def _force_ai_expand():
+        """AI 回复后自动展开对话区（表单提交回调，先于脚本运行，避免修改已实例化的 widget）"""
+        st.session_state.ai_expander = True
+
+    # ── 对话记录：可折叠（AI 回复后自动展开，可手动收起成一个小框）──
+    if st.session_state.ai_chat_history:
+        with st.expander("💬 AI 对话记录", key="ai_expander", on_change="rerun"):
+            # 内置滑动窗口：对话在固定高度内滚动，页面不会被撑高
+            with st.container(height=360, border=True):
+                for role, content in st.session_state.ai_chat_history:
+                    with st.chat_message(role):
+                        st.markdown(content)
+
+    # ── 输入条：搜索框样式的大横条（一行高，Enter 触发「提问」）──
+    with st.form("ai_question_form", border=False):
+        ai_q_col, ai_b_col = st.columns([5, 1])
+        with ai_q_col:
+            ai_question = st.text_input(
+                "",
+                placeholder="输入你的金融问题，例如：怎么开始理财？",
+                label_visibility="collapsed",
+                key=f"ai_question_{st.session_state.ai_q_key}",
+            )
+        with ai_b_col:
+            ai_send = st.form_submit_button(
+                "提问",
+                type="primary",
+                use_container_width=True,
+                on_click=_force_ai_expand,
+            )
+
+    if ai_send and ai_question.strip():
+        st.session_state.ai_chat_history.append(("user", ai_question.strip()))
+        with st.spinner("西索思考中……"):
+            try:
+                resp = httpx.post(
+                    f"{CHAT_API}/advice",
+                    json={"message": ai_question.strip()},
+                    timeout=60,
+                )
+                resp.raise_for_status()
+                reply = resp.json()["reply"]
+            except Exception as e:
+                reply = f"⚠️ 暂时无法连接 AI 服务：{e}"
+        st.session_state.ai_chat_history.append(("assistant", reply))
+        st.session_state.ai_q_key += 1  # 清空输入条，等待下一次提问
+        st.rerun()
+
+st.divider()
+
+# ═══════════ 下方：今日推荐学习 + 知识库检索（原有内容） ═══════════
 
 # ── 初始化会话状态 ──
 if "chat_history" not in st.session_state:
-    st.session_state.chat_history = []  # [(role, content), ...]
+    st.session_state.chat_history = []  # 页面最下方最多保留一次问答记录 [(role, content), ...]
 
-# ── 获取推荐选项 ──
-with st.spinner("正在为你推荐学习话题……"):
+# ── 获取推荐选项（存 session_state，只有点「换一批」才刷新） ──
+def _fetch_recommend():
     try:
-        resp = httpx.get(f"{API_BASE}/recommend?count=3", timeout=5)
-        recommend_topics = resp.json()["topics"]
+        resp = httpx.get(f"{LEARNING_API}/recommend?count=3", timeout=5)
+        return resp.json()["topics"]
     except Exception:
-        recommend_topics = []
+        return []
 
-# ── 顶部：推荐选项卡片 ──
-st.subheader("💡 今日推荐学习")
+if "recommend_topics" not in st.session_state:
+    with st.spinner("正在为你推荐学习话题……"):
+        st.session_state.recommend_topics = _fetch_recommend()
+
+# ── 推荐选项卡片 + 换一批按钮 ──
+rec_hdr = st.columns([3, 1], vertical_alignment="center")
+with rec_hdr[0]:
+    st.subheader("💡 今日推荐学习")
+with rec_hdr[1]:
+    if st.button("🔄 换一批", use_container_width=True):
+        with st.spinner("换一批中……"):
+            st.session_state.recommend_topics = _fetch_recommend()
+
+recommend_topics = st.session_state.recommend_topics
 cols = st.columns(3)
 for i, topic in enumerate(recommend_topics):
     with cols[i]:
@@ -29,12 +110,10 @@ for i, topic in enumerate(recommend_topics):
             st.markdown(f"**{topic['title']}**")
             st.caption(topic["summary"][:60] + "…")
             if st.button(f"学习 #{i+1}", key=f"rec_{i}"):
-                st.session_state.chat_history.append(
-                    ("user", f"我想学习：{topic['title']}")
-                )
+                st.session_state.chat_history = [("user", f"我想学习：{topic['title']}")]
                 with st.spinner("加载中……"):
                     resp = httpx.post(
-                        f"{API_BASE}/chat",
+                        f"{LEARNING_API}/chat",
                         json={"message": topic["title"]},
                         timeout=5,
                     )
@@ -46,22 +125,23 @@ for i, topic in enumerate(recommend_topics):
 
 st.divider()
 
-# ── 对话框 ──
+# ── 知识库检索对话框 ──
 st.subheader("💬 输入你感兴趣的理财知识点")
 
-chat_col, btn_col = st.columns([5, 1])
-with chat_col:
-    user_input = st.text_input("", placeholder="例如：复利、资产配置、基金定投……", label_visibility="collapsed")
+with st.form("kb_search_form", border=False):
+    chat_col, btn_col = st.columns([5, 1])
+    with chat_col:
+        user_input = st.text_input("", placeholder="例如：复利、资产配置、基金定投……", label_visibility="collapsed")
 
-with btn_col:
-    send = st.button("发送", type="primary", use_container_width=True)
+    with btn_col:
+        send = st.form_submit_button("发送", type="primary", use_container_width=True)
 
 if send and user_input.strip():
-    st.session_state.chat_history.append(("user", user_input))
+    st.session_state.chat_history = [("user", user_input.strip())]
     with st.spinner("正在查询知识库……"):
         try:
             resp = httpx.post(
-                f"{API_BASE}/chat",
+                f"{LEARNING_API}/chat",
                 json={"message": user_input.strip()},
                 timeout=10,
             )
@@ -71,7 +151,7 @@ if send and user_input.strip():
     st.session_state.chat_history.append(("assistant", f"## {data['title']}\n\n{data['content']}"))
     st.rerun()
 
-# ── 聊天记录展示 ──
+# ── 学习记录展示 ──
 for role, content in st.session_state.chat_history:
     if role == "user":
         st.chat_message("user").write(content)
