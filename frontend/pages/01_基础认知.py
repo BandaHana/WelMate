@@ -96,7 +96,7 @@ if "recommend_topics" not in st.session_state:
 # ── 推荐选项卡片 + 换一批按钮 ──
 rec_hdr = st.columns([3, 1], vertical_alignment="center")
 with rec_hdr[0]:
-    st.subheader("💡 今日推荐学习")
+    st.subheader("💡 推荐学习")
 with rec_hdr[1]:
     if st.button("🔄 换一批", use_container_width=True):
         with st.spinner("换一批中……"):
