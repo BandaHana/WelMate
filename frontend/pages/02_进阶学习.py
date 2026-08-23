@@ -5,7 +5,7 @@ import httpx
 
 API_BASE = "http://localhost:8000/api/v1/advanced"
 
-st.title("🎓 进阶理财学习")
+st.title("进阶理财学习")
 st.markdown("> 精选各大平台顶流金融博主的选股、基金经验，附原文链接")
 
 # ── 获取博主列表 ──
@@ -31,12 +31,12 @@ for post in filtered:
         col1, col2 = st.columns([3, 1])
         with col1:
             st.markdown(f"### {post['title']}")
-            st.markdown(f"👤 **{post['blogger']}** · 📱 {post['platform']}")
+            st.markdown(f"**{post['blogger']}** · {post['platform']}")
             st.markdown(post["summary"])
             # 要点展示
             for pt in post["key_points"]:
-                st.markdown(f"- ✅ {pt}")
+                st.markdown(f"- {pt}")
         with col2:
             st.metric("可信来源", "有视频链接")
-            st.markdown(f"[🎬 观看原视频]({post['video_url']})")
-        st.caption(f"📷 配图示意：{post['image_desc']}")
+            st.markdown(f"[观看原视频]({post['video_url']})")
+        st.caption(f"配图示意：{post['image_desc']}")

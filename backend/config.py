@@ -19,4 +19,5 @@ STREAMLIT_PORT = int(os.getenv("STREAMLIT_PORT", "8501"))
 # DeepSeek / LLM
 DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")
 DEEPSEEK_BASE_URL = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
-DEFAULT_MODEL = os.getenv("DEFAULT_MODEL", "deepseek-chat")
+DEFAULT_MODEL = os.getenv("DEFAULT_MODEL", "deepseek-v4-flash")
+DEFAULT_REASONING_EFFORT = os.getenv("DEFAULT_REASONING_EFFORT", "medium")

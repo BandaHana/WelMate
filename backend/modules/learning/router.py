@@ -26,6 +26,10 @@ class TopicResponse(BaseModel):
     content: str
     difficulty: str = ""
     module_theme: str = ""
+    quiz_question: str = ""
+    quiz_answer: str = ""
+    quiz_explanation: str = ""
+    theory_source: str = ""
 
 
 class RecommendResponse(BaseModel):

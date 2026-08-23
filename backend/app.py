@@ -34,9 +34,9 @@ def on_startup():
     init_db()  # 建表（含知识库四张结构化表）
     from .seed_knowledge import ensure_seeded
     n = ensure_seeded()  # 表空则把知识库全量灌入
-    print(f"📦 数据库表已就绪，知识库入库 {n} 条")
+    print(f"数据库表已就绪，知识库入库 {n} 条")
 
 
 @app.get("/")
 def root():
-    return {"message": "WelMate 财伴 API 运行中 🚀"}
+    return {"message": "WelMate 财伴 API 运行中"}
