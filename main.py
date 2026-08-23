@@ -25,7 +25,7 @@ def _resolve_python() -> str:
 
 
 def main():
-    # Windows 控制台默认 GBK，无法输出 emoji/中文，强制 UTF-8
+    # Windows 控制台默认 GBK，无法输出中文，强制 UTF-8
     os.environ.setdefault("PYTHONIOENCODING", "utf-8")  # 传递给子进程
     for stream in (sys.stdout, sys.stderr):
         if stream and hasattr(stream, "reconfigure"):
@@ -38,7 +38,7 @@ def main():
     api_port = os.getenv("API_PORT", "8000")
     streamlit_port = os.getenv("STREAMLIT_PORT", "8501")
 
-    print(f"🚀 启动 WelMate 财伴")
+    print(f"启动 WelMate 财伴")
     print(f"  后端 API:  http://localhost:{api_port}")
     print(f"  前端页面:  http://localhost:{streamlit_port}")
     print("=" * 40)

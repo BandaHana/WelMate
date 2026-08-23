@@ -10,11 +10,11 @@ CHAT_API = "http://localhost:8000/api/v1/chat"
 top_left, top_right = st.columns([1, 1], gap="medium")
 
 with top_left:
-    st.title("📚 基础理财认知")
+    st.title("基础理财认知")
     st.markdown("> 半引导式 AI 知识学习 · 知识源自经典理财教材")
 
 with top_right:
-    st.subheader("🤖 AI 智能问答")
+    st.subheader("AI 智能问答")
     st.caption("「财伴」在线 · 任何金融/理财问题都可以问我")
 
     # ── AI 对话状态 ──
@@ -31,7 +31,7 @@ with top_right:
 
     # ── 对话记录：可折叠（AI 回复后自动展开，可手动收起成一个小框）──
     if st.session_state.ai_chat_history:
-        with st.expander("💬 AI 对话记录", key="ai_expander", on_change="rerun"):
+        with st.expander("AI 对话记录", key="ai_expander", on_change="rerun"):
             # 内置滑动窗口：对话在固定高度内滚动，页面不会被撑高
             with st.container(height=360, border=True):
                 for role, content in st.session_state.ai_chat_history:
@@ -68,7 +68,7 @@ with top_right:
                 resp.raise_for_status()
                 reply = resp.json()["reply"]
             except Exception as e:
-                reply = f"⚠️ 暂时无法连接 AI 服务：{e}"
+                reply = f"暂时无法连接 AI 服务：{e}"
         st.session_state.ai_chat_history.append(("assistant", reply))
         st.session_state.ai_q_key += 1  # 清空输入条，等待下一次提问
         st.rerun()
@@ -96,47 +96,21 @@ if "recommend_topics" not in st.session_state or not st.session_state.recommend_
 # ── 推荐选项卡片 + 换一批按钮 ──
 rec_hdr = st.columns([5, 1], gap="small", vertical_alignment="center")
 with rec_hdr[0]:
-    st.subheader("💡 推荐学习")
+    st.subheader("推荐学习")
 with rec_hdr[1]:
-    if st.button("🔄", help="换一批", use_container_width=True):
+    if st.button("换一批", use_container_width=True):
         with st.spinner("换一批中……"):
             st.session_state.recommend_topics = _fetch_recommend()
 
 st.markdown(
     """
     <style>
-
-      div[data-testid="stButton"] {
-          width: 100% !important;
-            text-align: right !important;
-      }
-
-      div[data-testid="stButton"]:has(button[kind="secondary"]) {
-          width: max-content !important;
-          margin-left: auto !important;
-      }
     button[data-testid="stBaseButton-tertiary"],
     button[data-testid="stBaseButton-tertiary"] p,
     button[kind="tertiary"],
     button[kind="tertiary"] p {
         font-weight: 700 !important;
     }
-
-      button[data-testid="stBaseButton-secondary"],
-      button[kind="secondary"] {
-          width: 36px !important;
-          height: 36px !important;
-          min-width: 36px !important;
-          padding: 0 !important;
-          display: inline-flex !important;
-            float: none !important;
-          align-items: center !important;
-          justify-content: center !important;
-      }
-      button[data-testid="stBaseButton-secondary"] p,
-      button[kind="secondary"] p {
-          margin: 0 !important;
-      }
     </style>
     """,
     unsafe_allow_html=True,
@@ -166,7 +140,7 @@ for i, topic in enumerate(recommend_topics):
 st.divider()
 
 # ── 知识库检索对话框 ──
-st.subheader("💬 输入你感兴趣的理财知识点")
+st.subheader("输入你感兴趣的理财知识点")
 
 with st.form("kb_search_form", border=False):
     chat_col, btn_col = st.columns([5, 1])
@@ -200,4 +174,4 @@ for role, content in st.session_state.chat_history:
 
 # ── 底部知识来源声明 ──
 st.divider()
-st.caption("📖 知识来源：《个人理财》、《货币经济学》、《西方经济学》等经典教材")
+st.caption("知识来源：《个人理财》、《货币经济学》、《西方经济学》等经典教材")

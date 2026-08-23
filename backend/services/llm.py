@@ -50,7 +50,7 @@ def get_financial_advice(user_question: str, model: str | None = None) -> str:
         return response.choices[0].message.content
 
     except Exception as e:
-        return f"⚠️ 哎呀，我暂时无法回答这个问题（API 连接错误：{str(e)}）。请检查网络或稍后再试。"
+        return f"哎呀，我暂时无法回答这个问题（API 连接错误：{str(e)}）。请检查网络或稍后再试。"
 
 
 def get_financial_advice_stream(user_question: str, model: str | None = None) -> Generator[str, None, None]:
@@ -76,4 +76,4 @@ def get_financial_advice_stream(user_question: str, model: str | None = None) ->
                 yield delta.content
 
     except Exception as e:
-        yield f"⚠️ 哎呀，我暂时无法回答这个问题（API 连接错误：{str(e)}）。请检查网络或稍后再试。"
+        yield f"哎呀，我暂时无法回答这个问题（API 连接错误：{str(e)}）。请检查网络或稍后再试。"
