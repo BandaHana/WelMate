@@ -94,22 +94,60 @@ if "recommend_topics" not in st.session_state:
         st.session_state.recommend_topics = _fetch_recommend()
 
 # ── 推荐选项卡片 + 换一批按钮 ──
-rec_hdr = st.columns([3, 1], vertical_alignment="center")
+rec_hdr = st.columns([5, 1], gap="small", vertical_alignment="center")
 with rec_hdr[0]:
     st.subheader("💡 推荐学习")
 with rec_hdr[1]:
-    if st.button("🔄 换一批", use_container_width=True):
+    if st.button("🔄", help="换一批", use_container_width=True):
         with st.spinner("换一批中……"):
             st.session_state.recommend_topics = _fetch_recommend()
+
+st.markdown(
+    """
+    <style>
+
+      div[data-testid="stButton"] {
+          width: 100% !important;
+            text-align: right !important;
+      }
+
+      div[data-testid="stButton"]:has(button[kind="secondary"]) {
+          width: max-content !important;
+          margin-left: auto !important;
+      }
+    button[data-testid="stBaseButton-tertiary"],
+    button[data-testid="stBaseButton-tertiary"] p,
+    button[kind="tertiary"],
+    button[kind="tertiary"] p {
+        font-weight: 700 !important;
+    }
+
+      button[data-testid="stBaseButton-secondary"],
+      button[kind="secondary"] {
+          width: 36px !important;
+          height: 36px !important;
+          min-width: 36px !important;
+          padding: 0 !important;
+          display: inline-flex !important;
+            float: none !important;
+          align-items: center !important;
+          justify-content: center !important;
+      }
+      button[data-testid="stBaseButton-secondary"] p,
+      button[kind="secondary"] p {
+          margin: 0 !important;
+      }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 recommend_topics = st.session_state.recommend_topics
 cols = st.columns(3)
 for i, topic in enumerate(recommend_topics):
     with cols[i]:
         with st.container(border=True):
-            st.markdown(f"**{topic['title']}**")
-            st.caption(topic["summary"][:60] + "…")
-            if st.button(f"学习 #{i+1}", key=f"rec_{i}"):
+            if st.button(topic["title"], key=f"rec_{i}", type="tertiary", use_container_width=True):
                 st.session_state.chat_history = [("user", f"我想学习：{topic['title']}")]
                 with st.spinner("加载中……"):
                     resp = httpx.post(
