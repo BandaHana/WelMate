@@ -1,42 +1,121 @@
-"""模块2: 进阶理财学习 - 顶流金融博主经验聚合"""
+"""模块2：进阶理财学习 - 顶流金融学习视频"""
 
-import streamlit as st
 import httpx
+import streamlit as st
 
-API_BASE = "http://localhost:8000/api/v1/advanced"
+API_URL = "http://127.0.0.1:8000/api/v1/learning/videos"
 
 st.title("🎓 进阶理财学习")
-st.markdown("> 精选各大平台顶流金融博主的选股、基金经验，附原文链接")
+st.markdown("> 根据学习阶段和主题，选择适合自己的金融学习视频")
 
-# ── 获取博主列表 ──
-with st.spinner("加载博文列表……"):
-    try:
-        resp = httpx.get(f"{API_BASE}/posts", timeout=5)
-        posts = resp.json()
-    except Exception as e:
-        st.error(f"无法连接后端：{e}")
-        posts = []
+# 获取后端视频数据
+try:
+    with st.spinner("正在加载学习资源……"):
+        response = httpx.get(API_URL, timeout=10)
+        response.raise_for_status()
+        result = response.json()
+        videos = result.get("videos", [])
+except Exception as error:
+    st.error(f"无法获取视频数据：{error}")
+    st.info("请确认后端服务正在运行：http://127.0.0.1:8000")
+    videos = []
 
-# ── 博主筛选器 ──
-bloggers = list(set(p["blogger"] for p in posts))
-selected_blogger = st.selectbox("筛选博主", ["全部"] + bloggers)
+if videos:
+    # 筛选选项
+    levels = sorted({video["level"] for video in videos})
+    topics = sorted({
+        topic
+        for video in videos
+        for topic in video.get("topics", [])
+    })
 
-filtered = posts
-if selected_blogger != "全部":
-    filtered = [p for p in posts if p["blogger"] == selected_blogger]
+    col1, col2, col3 = st.columns(3)
 
-# ── 文章列表 ──
-for post in filtered:
-    with st.container(border=True):
-        col1, col2 = st.columns([3, 1])
-        with col1:
-            st.markdown(f"### {post['title']}")
-            st.markdown(f"👤 **{post['blogger']}** · 📱 {post['platform']}")
-            st.markdown(post["summary"])
-            # 要点展示
-            for pt in post["key_points"]:
-                st.markdown(f"- ✅ {pt}")
-        with col2:
-            st.metric("可信来源", "有视频链接")
-            st.markdown(f"[🎬 观看原视频]({post['video_url']})")
-        st.caption(f"📷 配图示意：{post['image_desc']}")
+    with col1:
+        selected_level = st.selectbox(
+            "学习阶段",
+            ["全部"] + levels,
+        )
+
+    with col2:
+        selected_topic = st.selectbox(
+            "学习主题",
+            ["全部"] + topics,
+        )
+
+    with col3:
+        keyword = st.text_input(
+            "关键词搜索",
+            placeholder="例如：基金、通胀、财务报表",
+        )
+
+    # 前端筛选
+    filtered_videos = videos
+
+    if selected_level != "全部":
+        filtered_videos = [
+            video for video in filtered_videos
+            if video["level"] == selected_level
+        ]
+
+    if selected_topic != "全部":
+        filtered_videos = [
+            video for video in filtered_videos
+            if selected_topic in video.get("topics", [])
+        ]
+
+    if keyword:
+        keyword = keyword.strip().lower()
+        filtered_videos = [
+            video for video in filtered_videos
+            if keyword in video.get("title", "").lower()
+            or keyword in video.get("summary", "").lower()
+            or any(
+                keyword in topic.lower()
+                for topic in video.get("topics", [])
+            )
+        ]
+
+    st.caption(
+        f"共收录 {len(videos)} 个视频，"
+        f"当前筛选结果 {len(filtered_videos)} 个"
+    )
+
+    # 视频卡片
+    for video in filtered_videos:
+        with st.container(border=True):
+            left, right = st.columns([4, 1])
+
+            with left:
+                st.subheader(video["title"])
+                st.markdown(
+                    f"👤 **{video['creator']}**　"
+                    f"📺 {video['platform']}　"
+                    f"⏱️ {video['duration']}"
+                )
+
+                topic_text = "　".join(
+                    f"`{topic}`"
+                    for topic in video.get("topics", [])
+                )
+                st.markdown(
+                    f"🎯 **阶段：** {video['level']}　"
+                    f"🏷️ **主题：** {topic_text}"
+                )
+
+                st.write(video["summary"])
+
+                with st.expander("查看核心知识点"):
+                    for point in video.get("key_points", []):
+                        st.markdown(f"- {point}")
+
+            with right:
+                st.link_button(
+                    "前往哔哩哔哩观看",
+                    video["url"],
+                    use_container_width=True,
+                )
+
+                st.caption(f"BV号：{video['bvid']}")
+else:
+    st.warning("当前没有可展示的视频资源。")
