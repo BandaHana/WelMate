@@ -57,8 +57,9 @@ uv sync
 `.env`（参照 `backend/config.py`），关键项：
 
 ```bash
-DEEPSEEK_API_KEY=你的key       # 智能对话模块需要，其他模块可空
-DEFAULT_MODEL=deepseek-chat
+DEEPSEEK_API_KEY=你的key       # 可选：前端未输入 Key 时的后端兜底
+DEFAULT_MODEL=deepseek-v4-flash
+DEFAULT_REASONING_EFFORT=medium
 API_PORT=8000
 STREAMLIT_PORT=8501
 ```

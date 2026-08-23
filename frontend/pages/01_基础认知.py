@@ -5,6 +5,8 @@ import httpx
 
 LEARNING_API = "http://localhost:8000/api/v1/learning"
 CHAT_API = "http://localhost:8000/api/v1/chat"
+AI_MODEL = "deepseek-v4-flash"
+REASONING_LEVELS = {"低": "low", "中": "medium", "高": "high"}
 
 
 def _reset_quiz_visibility():
@@ -22,9 +24,11 @@ with top_left:
 
 with top_right:
     st.subheader("AI 智能问答")
-    st.caption("「财伴」在线 · 任何金融/理财问题都可以问我")
+    st.caption("DeepSeek v4 flash · 支持选择推理程度")
 
     # ── AI 对话状态 ──
+    if "ai_enabled" not in st.session_state:
+        st.session_state.ai_enabled = False
     if "ai_chat_history" not in st.session_state:
         st.session_state.ai_chat_history = []  # [(role, content), ...]
     if "ai_q_key" not in st.session_state:
@@ -36,49 +40,77 @@ with top_right:
         """AI 回复后自动展开对话区（表单提交回调，先于脚本运行，避免修改已实例化的 widget）"""
         st.session_state.ai_expander = True
 
-    # ── 对话记录：可折叠（AI 回复后自动展开，可手动收起成一个小框）──
-    if st.session_state.ai_chat_history:
-        with st.expander("AI 对话记录", key="ai_expander", on_change="rerun"):
-            # 内置滑动窗口：对话在固定高度内滚动，页面不会被撑高
-            with st.container(height=360, border=True):
-                for role, content in st.session_state.ai_chat_history:
-                    with st.chat_message(role):
-                        st.markdown(content)
+    if not st.session_state.ai_enabled:
+        st.write("点击开始后，输入你的 DeepSeek API Key 即可对话。")
+        if st.button("使用 AI 问答", type="primary", use_container_width=True):
+            st.session_state.ai_enabled = True
+            st.rerun()
+    else:
+        # ── 对话记录：可折叠（AI 回复后自动展开，可手动收起成一个小框）──
+        if st.session_state.ai_chat_history:
+            with st.expander("AI 对话记录", key="ai_expander", on_change="rerun"):
+                # 内置滑动窗口：对话在固定高度内滚动，页面不会被撑高
+                with st.container(height=360, border=True):
+                    for role, content in st.session_state.ai_chat_history:
+                        with st.chat_message(role):
+                            st.markdown(content)
 
-    # ── 输入条：搜索框样式的大横条（一行高，Enter 触发「提问」）──
-    with st.form("ai_question_form", border=False):
-        ai_q_col, ai_b_col = st.columns([5, 1])
-        with ai_q_col:
-            ai_question = st.text_input(
-                "",
-                placeholder="输入你的金融问题，例如：怎么开始理财？",
-                label_visibility="collapsed",
-                key=f"ai_question_{st.session_state.ai_q_key}",
+        # ── API Key + 推理程度 + 问题输入 ──
+        with st.form("ai_question_form", border=False):
+            api_key = st.text_input(
+                "DeepSeek API Key",
+                type="password",
+                placeholder="sk-...",
+                key="ai_api_key",
+                help="留空则尝试使用后端环境变量 DEEPSEEK_API_KEY",
             )
-        with ai_b_col:
-            ai_send = st.form_submit_button(
-                "提问",
-                type="primary",
-                use_container_width=True,
-                on_click=_force_ai_expand,
+            reasoning_label = st.selectbox(
+                "推理程度",
+                list(REASONING_LEVELS.keys()),
+                index=1,
+                key="ai_reasoning",
             )
 
-    if ai_send and ai_question.strip():
-        st.session_state.ai_chat_history.append(("user", ai_question.strip()))
-        with st.spinner("财伴思考中……"):
-            try:
-                resp = httpx.post(
-                    f"{CHAT_API}/advice",
-                    json={"message": ai_question.strip()},
-                    timeout=60,
+            ai_q_col, ai_b_col = st.columns([5, 1])
+            with ai_q_col:
+                ai_question = st.text_input(
+                    "",
+                    placeholder="输入你的金融问题，例如：怎么开始理财？",
+                    label_visibility="collapsed",
+                    key=f"ai_question_{st.session_state.ai_q_key}",
                 )
-                resp.raise_for_status()
-                reply = resp.json()["reply"]
-            except Exception as e:
-                reply = f"暂时无法连接 AI 服务：{e}"
-        st.session_state.ai_chat_history.append(("assistant", reply))
-        st.session_state.ai_q_key += 1  # 清空输入条，等待下一次提问
-        st.rerun()
+            with ai_b_col:
+                ai_send = st.form_submit_button(
+                    "发送",
+                    type="primary",
+                    use_container_width=True,
+                    on_click=_force_ai_expand,
+                )
+
+        if ai_send and ai_question.strip():
+            payload = {
+                "message": ai_question.strip(),
+                "model": AI_MODEL,
+                "reasoning_effort": REASONING_LEVELS.get(reasoning_label, "medium"),
+            }
+            if api_key.strip():
+                payload["api_key"] = api_key.strip()
+
+            st.session_state.ai_chat_history.append(("user", ai_question.strip()))
+            with st.spinner("DeepSeek 思考中……"):
+                try:
+                    resp = httpx.post(
+                        f"{CHAT_API}/advice",
+                        json=payload,
+                        timeout=120,
+                    )
+                    resp.raise_for_status()
+                    reply = resp.json()["reply"]
+                except Exception as e:
+                    reply = f"暂时无法连接 AI 服务：{e}"
+            st.session_state.ai_chat_history.append(("assistant", reply))
+            st.session_state.ai_q_key += 1  # 清空输入条，等待下一次提问
+            st.rerun()
 
 st.divider()
 
