@@ -6,6 +6,13 @@ import httpx
 LEARNING_API = "http://localhost:8000/api/v1/learning"
 CHAT_API = "http://localhost:8000/api/v1/chat"
 
+
+def _reset_quiz_visibility():
+    """开始一次新学习时，重置答案/解析的显示状态"""
+    for key in list(st.session_state.keys()):
+        if key.startswith("quiz_visible_"):
+            del st.session_state[key]
+
 # ═══════════ 顶部：标题（左） + AI 智能问答（右，搜索框样式，对话后展开） ═══════════
 top_left, top_right = st.columns([1, 1], gap="medium")
 
@@ -124,6 +131,7 @@ for i, topic in enumerate(recommend_topics):
     with cols[i]:
         with st.container(border=True):
             if st.button(topic["title"], key=f"rec_{i}", type="tertiary", use_container_width=True):
+                _reset_quiz_visibility()
                 st.session_state.chat_history = [("user", f"我想学习：{topic['title']}")]
                 with st.spinner("加载中……"):
                     resp = httpx.post(
@@ -132,9 +140,17 @@ for i, topic in enumerate(recommend_topics):
                         timeout=5,
                     )
                     data = resp.json()
-                st.session_state.chat_history.append(
-                    ("assistant", f"## {data['title']}\n\n{data['content']}")
-                )
+                st.session_state.chat_history.append((
+                    "assistant",
+                    {
+                        "title": data.get("title", ""),
+                        "content": data.get("content", ""),
+                        "quiz_question": data.get("quiz_question", ""),
+                        "quiz_answer": data.get("quiz_answer", ""),
+                        "quiz_explanation": data.get("quiz_explanation", ""),
+                        "theory_source": data.get("theory_source", ""),
+                    },
+                ))
                 st.rerun()
 
 st.divider()
@@ -151,6 +167,7 @@ with st.form("kb_search_form", border=False):
         send = st.form_submit_button("发送", type="primary", use_container_width=True)
 
 if send and user_input.strip():
+    _reset_quiz_visibility()
     st.session_state.chat_history = [("user", user_input.strip())]
     with st.spinner("正在查询知识库……"):
         try:
@@ -162,15 +179,58 @@ if send and user_input.strip():
             data = resp.json()
         except Exception as e:
             data = {"title": "请求失败", "content": f"无法连接后端服务：{e}"}
-    st.session_state.chat_history.append(("assistant", f"## {data['title']}\n\n{data['content']}"))
+    st.session_state.chat_history.append((
+        "assistant",
+        {
+            "title": data.get("title", ""),
+            "content": data.get("content", ""),
+            "quiz_question": data.get("quiz_question", ""),
+            "quiz_answer": data.get("quiz_answer", ""),
+            "quiz_explanation": data.get("quiz_explanation", ""),
+            "theory_source": data.get("theory_source", ""),
+        },
+    ))
     st.rerun()
 
 # ── 学习记录展示 ──
-for role, content in st.session_state.chat_history:
+for i, (role, payload) in enumerate(st.session_state.chat_history):
     if role == "user":
-        st.chat_message("user").write(content)
-    else:
-        st.chat_message("assistant").write(content)
+        st.chat_message("user").write(payload)
+        continue
+
+    with st.chat_message("assistant"):
+        if not isinstance(payload, dict):
+            st.write(payload)
+            continue
+
+        title = payload.get("title", "")
+        content = payload.get("content", "")
+        quiz_answer = payload.get("quiz_answer", "")
+        quiz_explanation = payload.get("quiz_explanation", "")
+        theory_source = payload.get("theory_source", "")
+
+        if title:
+            st.markdown(f"## {title}")
+        if content:
+            st.markdown(content)
+
+        if quiz_answer:
+            visible_key = f"quiz_visible_{i}"
+            if visible_key not in st.session_state:
+                st.session_state[visible_key] = False
+
+            toggle_label = "隐藏答案和解析" if st.session_state[visible_key] else "显示答案和解析"
+            if st.button(toggle_label, key=f"quiz_toggle_{i}"):
+                st.session_state[visible_key] = not st.session_state[visible_key]
+                st.rerun()
+
+            if st.session_state[visible_key]:
+                st.markdown(f"**答案：** {quiz_answer}")
+                if quiz_explanation:
+                    st.markdown(f"**解析：** {quiz_explanation}")
+
+        if theory_source:
+            st.caption(f"理论出处：{theory_source}")
 
 # ── 底部知识来源声明 ──
 st.divider()

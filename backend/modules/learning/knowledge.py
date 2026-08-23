@@ -139,14 +139,18 @@ def render_card(card: Dict[str, Any]) -> Dict[str, Any]:
     if card.get("domestic_mapping"):
         parts.append(f"\n**国内对应**：{card['domestic_mapping']}")
 
-    quiz = card.get("quiz")
-    if isinstance(quiz, dict) and quiz.get("question") and quiz.get("answer"):
-        parts.append(f"\n**测验**：{quiz['question']}\n> 答案：{quiz['answer']}")
-        if quiz.get("explanation"):
-            parts.append(f"> 解析：{quiz['explanation']}")
+    quiz_question = ""
+    quiz_answer = ""
+    quiz_explanation = ""
 
-    if card.get("theory_source"):
-        parts.append(f"\n**理论出处**：{card['theory_source']}")
+    quiz = card.get("quiz")
+    if isinstance(quiz, dict) and quiz.get("question"):
+        quiz_question = quiz["question"]
+        quiz_answer = quiz.get("answer", "")
+        quiz_explanation = quiz.get("explanation", "")
+        parts.append(f"\n**测验**：{quiz_question}")
+
+    theory_source = card.get("theory_source", "")
 
     return {
         "id": card.get("id", ""),
@@ -155,6 +159,10 @@ def render_card(card: Dict[str, Any]) -> Dict[str, Any]:
         "content": "\n\n".join(parts),
         "difficulty": card.get("difficulty", ""),
         "module_theme": card.get("module_theme", ""),
+        "quiz_question": quiz_question,
+        "quiz_answer": quiz_answer,
+        "quiz_explanation": quiz_explanation,
+        "theory_source": theory_source,
     }
 
 
@@ -167,6 +175,10 @@ def render_qa(qa: Dict[str, Any]) -> Dict[str, Any]:
         "content": qa.get("answer", ""),
         "difficulty": "",
         "module_theme": "",
+        "quiz_question": "",
+        "quiz_answer": "",
+        "quiz_explanation": "",
+        "theory_source": "",
     }
 
 
