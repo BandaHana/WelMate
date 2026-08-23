@@ -15,7 +15,7 @@ with top_left:
 
 with top_right:
     st.subheader("🤖 AI 智能问答")
-    st.caption("「西索」在线 · 任何金融/理财问题都可以问我")
+    st.caption("「财伴」在线 · 任何金融/理财问题都可以问我")
 
     # ── AI 对话状态 ──
     if "ai_chat_history" not in st.session_state:
@@ -58,7 +58,7 @@ with top_right:
 
     if ai_send and ai_question.strip():
         st.session_state.ai_chat_history.append(("user", ai_question.strip()))
-        with st.spinner("西索思考中……"):
+        with st.spinner("财伴思考中……"):
             try:
                 resp = httpx.post(
                     f"{CHAT_API}/advice",
@@ -89,7 +89,7 @@ def _fetch_recommend():
     except Exception:
         return []
 
-if "recommend_topics" not in st.session_state:
+if "recommend_topics" not in st.session_state or not st.session_state.recommend_topics:
     with st.spinner("正在为你推荐学习话题……"):
         st.session_state.recommend_topics = _fetch_recommend()
 
@@ -143,6 +143,8 @@ st.markdown(
 )
 
 recommend_topics = st.session_state.recommend_topics
+if not recommend_topics:
+    st.warning("暂时没有推荐内容。请确认后端已启动：在项目目录运行 `uv run python main.py` 后刷新页面。")
 cols = st.columns(3)
 for i, topic in enumerate(recommend_topics):
     with cols[i]:
@@ -198,4 +200,4 @@ for role, content in st.session_state.chat_history:
 
 # ── 底部知识来源声明 ──
 st.divider()
-st.caption("📖 知识来源：《富爸爸穷爸爸》《小狗钱钱》《漫步华尔街》《指数基金投资指南》等经典教材")
+st.caption("📖 知识来源：《个人理财》、《货币经济学》、《西方经济学》等经典教材")

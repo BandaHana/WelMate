@@ -34,16 +34,22 @@ WelMate（财伴）是一个「对话交互 + 引导推荐」双模驱动的个�
 
 ## 三、快速启动
 
-### 1. 创建虚拟环境并安装依赖
+### 1. 使用 uv 安装依赖
 
 ```bash
-python3 -m venv .venv
-.venv/bin/pip install fastapi uvicorn[standard] streamlit httpx python-dotenv sqlalchemy openai
+uv sync
 ```
 
-> 若用 `uv`：
+> 如果没有安装 uv：
 > ```bash
-> uv venv && uv pip sync uv.lock
+> pip install uv
+> ```
+> 然后再执行 `uv sync`。
+>
+> 不用 uv 的备选：
+> ```bash
+> python3 -m venv .venv
+> .venv/bin/pip install fastapi uvicorn[standard] streamlit httpx python-dotenv sqlalchemy openai
 > ```
 
 ### 2. 配置环境变量（可选）
@@ -60,11 +66,13 @@ STREAMLIT_PORT=8501
 ### 3. 一键启动
 
 ```bash
-.venv/bin/python main.py
+uv run python main.py
+# 也可以简写为（uv 会自动用项目 Python 执行 .py 脚本）：
+uv run main.py
 ```
 
 `main.py` 会自动：
-- 用项目内 `.venv/bin/python` 启动 **uvicorn 后端**（端口 8000，带 `--reload`）
+- 用 uv 环境中的 Python 启动 **uvicorn 后端**（端口 8000，带 `--reload`）
 - 用同一解释器启动 **Streamlit 前端**（端口 8501）
 
 启动后访问两个地址：
@@ -114,7 +122,7 @@ STREAMLIT_PORT=8501
 
 ```
 backend/modules/learning/knowledge_base/all_knowledge_base.jsonl
-        │  （seed_knowledge.py · 启动时表空才灌入 · 幂等）
+        │  （seed_knowledge.py · 启动时读取本地 knowledge_base/all_knowledge_base.jsonl 并 hash 幂等重灌）
         ▼
 SQLite 四张结构化表：knowledge_card / qa_pair / rag_chunk / b_layer_insight
         │  （knowledge.py 从数据库查询 + 渲染 + 检索）
@@ -168,15 +176,15 @@ SQLite 四张结构化表：knowledge_card / qa_pair / rag_chunk / b_layer_insig
 |------|------|------|
 | 前端打不开 / 后端接口 500 或空响应 | **后端没起来**（8000 未监听） | 检查 `pkill -f "uvicorn backend.app"` 后，用 `.venv/bin/python main.py` 重启；确认 venv 已装 uvicorn |
 | `Expecting value: line 1 column 1` | 前端拿到空响应 → 后端进程 down 或旧进程占用端口 | 重启后端；见上 |
-| 模块1 `/recommend` 无内容 | 数据库没内容 | 删掉根目录 `finaca.db` 后重启，让启动时自动重灌知识库 |
-| Streamlit 起不来 | venv 缺 streamlit | `.venv/bin/pip install streamlit` |
+| 模块1 `/recommend` 无内容 | 数据库没内容 | 重启后端，seed_knowledge 会按 hash 自动重灌知识库 |
+| Streamlit 起不来 | venv 缺 streamlit | `uv pip install streamlit` |
 | 智能对话不可用 | 未配置 DeepSeek key | 在 `.env` 填 `DEEPSEEK_API_KEY` |
 
 ### 常用命令
 
 ```bash
 # 启动
-.venv/bin/python main.py
+uv run python main.py
 
 # 只看日志
 tail -f /tmp/finaca_main.log
@@ -185,7 +193,7 @@ tail -f /tmp/finaca_main.log
 pkill -f "uvicorn backend.app"; pkill -f "streamlit run"
 
 # 单独起后端（调试）
-.venv/bin/python -m uvicorn backend.app:app --port 8000 --reload
+uv run uvicorn backend.app:app --port 8000 --reload
 ```
 
 ---
