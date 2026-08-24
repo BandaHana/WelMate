@@ -1,12 +1,20 @@
 """模块1: 基础理财认知 - 半引导式AI知识学习 + AI 智能问答"""
 
+import sys
+from pathlib import Path
+
 import streamlit as st
 import httpx
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from components import LEVEL_META, get_user_level  # noqa: E402
 
 LEARNING_API = "http://localhost:8000/api/v1/learning"
 CHAT_API = "http://localhost:8000/api/v1/chat"
 AI_MODEL = "deepseek-v4-flash"
 REASONING_LEVELS = {"低": "low", "中": "medium", "高": "high"}
+
+_user_level = get_user_level()
 
 
 def _reset_quiz_visibility():
@@ -20,7 +28,14 @@ top_left, top_right = st.columns([1, 1], gap="medium")
 
 with top_left:
     st.title("基础理财认知")
-    st.markdown("> 半引导式 AI 知识学习 · 知识源自经典理财教材")
+    if _user_level and _user_level in LEVEL_META:
+        _m = LEVEL_META[_user_level]
+        st.markdown(
+            f"> {_m['emoji']} 当前等级 **{_user_level} · {_m['label']}**"
+            f" · 半引导式 AI 知识学习 · 知识源自经典理财教材"
+        )
+    else:
+        st.markdown("> 半引导式 AI 知识学习 · 知识源自经典理财教材")
 
 with top_right:
     st.subheader("AI 智能问答")
@@ -74,8 +89,8 @@ with top_right:
             ai_q_col, ai_b_col = st.columns([5, 1])
             with ai_q_col:
                 ai_question = st.text_input(
-                    "",
-                    placeholder="输入你的金融问题，例如：怎么开始理财？",
+                    "输入你的金融问题",
+                    placeholder="例如：怎么开始理财？",
                     label_visibility="collapsed",
                     key=f"ai_question_{st.session_state.ai_q_key}",
                 )
@@ -166,12 +181,19 @@ for i, topic in enumerate(recommend_topics):
                 _reset_quiz_visibility()
                 st.session_state.chat_history = [("user", f"我想学习：{topic['title']}")]
                 with st.spinner("加载中……"):
-                    resp = httpx.post(
-                        f"{LEARNING_API}/chat",
-                        json={"message": topic["title"]},
-                        timeout=5,
-                    )
-                    data = resp.json()
+                    try:
+                        resp = httpx.post(
+                            f"{LEARNING_API}/chat",
+                            json={"message": topic["title"]},
+                            timeout=5,
+                        )
+                        resp.raise_for_status()
+                        data = resp.json()
+                    except Exception as e:
+                        data = {
+                            "title": "请求失败",
+                            "content": f"无法连接后端服务：{e}",
+                        }
                 st.session_state.chat_history.append((
                     "assistant",
                     {
@@ -193,7 +215,7 @@ st.subheader("输入你感兴趣的理财知识点")
 with st.form("kb_search_form", border=False):
     chat_col, btn_col = st.columns([5, 1])
     with chat_col:
-        user_input = st.text_input("", placeholder="例如：复利、资产配置、基金定投……", label_visibility="collapsed")
+        user_input = st.text_input("输入你感兴趣的理财知识点", placeholder="例如：复利、资产配置、基金定投……", label_visibility="collapsed")
 
     with btn_col:
         send = st.form_submit_button("发送", type="primary", use_container_width=True)

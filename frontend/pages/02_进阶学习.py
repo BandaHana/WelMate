@@ -1,12 +1,27 @@
 """模块2：进阶理财学习 - 顶流金融学习视频"""
 
+import sys
+from pathlib import Path
+
 import httpx
 import streamlit as st
 
-API_URL = "http://127.0.0.1:8000/api/v1/learning/videos"
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from components import LEVEL_META, get_user_level  # noqa: E402
+
+API_URL = "http://localhost:8000/api/v1/learning/videos"
+
+_user_level = get_user_level()
 
 st.title(" 进阶理财学习")
-st.markdown("> 根据学习阶段和主题，选择适合自己的金融学习视频")
+if _user_level and _user_level in LEVEL_META:
+    _meta = LEVEL_META[_user_level]
+    st.markdown(
+        f"> {_meta['emoji']} 当前等级 **{_user_level} · {_meta['label']}**"
+        f" — 已为你预选该阶段视频，可在下方调整。"
+    )
+else:
+    st.markdown("> 根据学习阶段和主题，选择适合自己的金融学习视频")
 
 # 获取后端视频数据
 try:
@@ -32,9 +47,15 @@ if videos:
     col1, col2, col3 = st.columns(3)
 
     with col1:
+        level_options = ["全部"] + levels
+        # 已定级用户默认预选当前等级；若该等级暂无视频则回退到"全部"
+        default_idx = 0
+        if _user_level and _user_level in level_options:
+            default_idx = level_options.index(_user_level)
         selected_level = st.selectbox(
             "学习阶段",
-            ["全部"] + levels,
+            level_options,
+            index=default_idx,
         )
 
     with col2:

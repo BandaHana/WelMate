@@ -60,8 +60,9 @@ def main():
     )
 
     def cleanup(*_):
-        fastapi_proc.terminate()
-        streamlit_proc.terminate()
+        for proc in (fastapi_proc, streamlit_proc):
+            if proc.poll() is None:
+                proc.terminate()
         sys.exit(0)
 
     signal.signal(signal.SIGINT, cleanup)
@@ -71,6 +72,10 @@ def main():
         fastapi_proc.wait()
     except KeyboardInterrupt:
         cleanup()
+    finally:
+        # 如果后端先退出，前端也不要继续孤跑
+        if streamlit_proc.poll() is None:
+            streamlit_proc.terminate()
 
 
 if __name__ == "__main__":

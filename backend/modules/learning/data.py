@@ -54,12 +54,12 @@ def filter_bilibili_videos(
     videos = get_bilibili_videos()
 
     if level:
-        videos = [v for v in videos if level in v.get("level", "")]
+        videos = [v for v in videos if v.get("level") == level]
 
     if topic:
         videos = [
             v for v in videos
-            if any(topic in t for t in v.get("topics", []))
+            if any(topic == t for t in v.get("topics", []))
         ]
 
     if keyword:
