@@ -91,11 +91,29 @@ def read_persisted_level() -> str | None:
 
     query param 是 Python 端唯一的单一可信源：``persist_level`` 会同时写入
     query param（触发 rerun，Python 立即可见）和 localStorage（跨标签/重开浏览器保持）。
+
+    注意：``st.query_params.get`` 在某些 Streamlit 版本下对单个值也会返回 list，
+    这里统一展开为字符串后再校验。
     """
     v = st.query_params.get(QUERY_KEY)
-    if v in _LEVEL_VALUE:
+    if isinstance(v, list):
+        v = v[0] if v else None
+    if isinstance(v, str) and v in _LEVEL_VALUE:
         return v
     return None
+
+
+def get_user_level() -> str | None:
+    """页面脚本读取当前用户等级的统一入口。
+
+    优先读 ``st.session_state.user_level``（已在 ``app.py`` 启动时写入），
+    回退到 ``read_persisted_level()`` 以保证页面切换/热重载等边界情况下仍能拿到等级。
+    不会触发弹窗；弹窗只由 ``app.py`` 在等级完全缺失时负责弹出。
+    """
+    v = st.session_state.get("user_level")
+    if isinstance(v, str) and v in _LEVEL_VALUE:
+        return v
+    return read_persisted_level()
 
 
 def persist_level(level: str) -> None:
@@ -185,6 +203,7 @@ def _init_assessment_state() -> None:
     s = st.session_state
     s.setdefault("assess_started", False)
     s.setdefault("assess_finished", False)
+    s.setdefault("assess_intro_seen", False)    # 本次会话是否已展示过测试引导
     s.setdefault("assess_current_level", 2.0)   # 起始 L2
     s.setdefault("assess_streak_at_top", 0)     # L3 连对
     s.setdefault("assess_streak_at_bottom", 0)  # L1 连错
@@ -300,9 +319,11 @@ def _advance_to_next() -> None:
         return
 
     q = _fetch_question(_VALUE_LEVEL[level])
-    s.assess_current_question = q
     if q is None:
-        s.assess_finished = True
+        # 题目加载失败时保留测试进度，由上层展示错误和"重试"，
+        # 不要直接进入结果页，否则用户会被误判成当前等级。
+        return
+    s.assess_current_question = q
 
 
 @st.dialog("欢迎来到 WelMate 财伴", width="large")
@@ -315,21 +336,31 @@ def level_assessment_dialog() -> None:
         _render_intro()
         return
 
-    if s.assess_finished:
-        _render_result()
+    # 先展示加载/提交错误，避免 loading_error 与 finished 同时存在时
+    # 错误被结果页掩盖（例如旧版本中加载失败会直接 finished）。
+    if s.assess_loading_error:
+        st.error(f"题目加载/提交失败：{s.assess_loading_error}")
+        if st.button("重试", type="primary", use_container_width=True):
+            if s.assess_current_question is None:
+                # 题目加载失败：重新抽一道当前难度的题
+                s.assess_current_question = _fetch_question(_next_level_label())
+            else:
+                # 提交判分失败：保留当前题，清错后让用户重新提交
+                s.assess_loading_error = None
+            st.rerun()
         return
 
-    if s.assess_loading_error:
-        st.error(f"题目加载失败：{s.assess_loading_error}")
-        if st.button("重试", type="primary", use_container_width=True):
-            s.assess_current_question = _fetch_question(_next_level_label())
-            st.rerun()
+    if s.assess_finished:
+        _render_result()
         return
 
     _render_question()
 
 
 def _render_intro() -> None:
+    # 只要引导页渲染过，本次会话内就不要再因为页面切换而反复自动弹出。
+    st.session_state.assess_intro_seen = True
+
     st.markdown(
         """
         <div style="text-align:center; padding: 8px 0 4px;">
@@ -351,6 +382,9 @@ def _render_intro() -> None:
         use_container_width=True,
         on_click=_start_assessment,
     )
+    if st.button("暂不测试，先随便看看", use_container_width=True):
+        # 本次会话不再自动弹出；之后可从侧边栏进入测试。
+        st.rerun()
     st.caption("随时可以在侧边栏重新测试；等级只保存在你自己的浏览器里。")
 
 
@@ -361,7 +395,7 @@ def _render_question() -> None:
         return
 
     st.caption(
-        f"第 {s.assess_question_count + 1} 题（共约 7 题以内）"
+        f"第 {s.assess_question_count + 1} 题（共约 6–8 题）"
         f" · 当前难度 {q['difficulty']}"
     )
     st.markdown(f"### {q['stem']}")
@@ -407,8 +441,12 @@ def _render_question() -> None:
         at_bottom = (
             s.assess_current_level == 1.0 and s.assess_streak_at_bottom >= 2
         )
+        # 必须与 _advance_to_next 的终止条件保持一致：
+        # 答满 8 题，或至少答 5 题后触顶/触底。
+        reached_min = s.assess_question_count >= 5
         last_question = (
-            at_top or at_bottom or s.assess_question_count >= 7
+            (reached_min and (at_top or at_bottom))
+            or s.assess_question_count >= 8
         )
         if st.button(
             "查看结果" if last_question else "下一题",
@@ -448,6 +486,30 @@ def _render_result() -> None:
         st.rerun()
 
     st.caption("结果只用于内容推荐；可在侧边栏随时重新测试。")
+
+
+def render_sidebar_assessment_entry() -> None:
+    """未定级用户在跳过引导后的侧边栏测试入口。"""
+    st.sidebar.markdown(
+        """
+        <div style="
+            border:1px solid rgba(128,128,128,0.25);
+            border-radius:12px;
+            padding:10px 12px;
+            margin: 4px 0 12px;
+            background: rgba(127,127,127,0.05);
+        ">
+          <div style="font-size:12px; color:#888;">尚未定级</div>
+          <div style="font-size:14px; color:#444; margin-top:2px;">
+            完成 1 分钟小测试，获得更适合你的内容推荐。
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    if st.sidebar.button("开始定级测试", type="primary", use_container_width=True):
+        st.session_state.assess_intro_seen = False
+        st.rerun()
 
 
 def render_sidebar_level_card() -> None:

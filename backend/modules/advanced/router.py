@@ -1,6 +1,6 @@
 """模块2: 进阶理财学习 - API 路由"""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import List
 
@@ -36,4 +36,4 @@ def get_post(post_id: int):
     for p in posts:
         if p["id"] == post_id:
             return PostResponse(**p)
-    return {"error": "not found"}
+    raise HTTPException(status_code=404, detail="文章不存在")

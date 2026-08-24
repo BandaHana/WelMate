@@ -64,6 +64,7 @@ class VideoListResponse(BaseModel):
 @router.get("/recommend", response_model=RecommendResponse)
 def recommend_topics(count: int = 3, theme: str = ""):
     """返回 N 个推荐学习话题（从知识卡片库采样，可按主题筛选）"""
+    count = max(0, count)
     cards = get_cards()
     if theme:
         cards = [c for c in cards if c.get("module_theme") == theme]
@@ -117,6 +118,7 @@ def recommend_learning_videos(
     count: int = 6,
 ):
     """按学习阶段推荐视频"""
+    count = max(0, count)
     videos = filter_bilibili_videos(level=level)
     selected = random.sample(videos, min(count, len(videos))) if videos else []
     return VideoListResponse(
