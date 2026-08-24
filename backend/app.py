@@ -9,6 +9,7 @@ from .modules.advanced.router import router as advanced_router
 from .modules.simulation.router import router as simulation_router
 from .modules.decision.router import router as decision_router
 from .modules.chat.router import router as chat_router
+from .modules.assessment.router import router as assessment_router
 
 app = FastAPI(title="WelMate 财伴", version="0.1.0")
 
@@ -27,6 +28,7 @@ app.include_router(advanced_router, prefix="/api/v1/advanced", tags=["进阶学�
 app.include_router(simulation_router, prefix="/api/v1/simulation", tags=["模拟判断"])
 app.include_router(decision_router, prefix="/api/v1/decision", tags=["决策辅助"])
 app.include_router(chat_router, prefix="/api/v1/chat", tags=["智能对话"])
+app.include_router(assessment_router, prefix="/api/v1/assessment", tags=["用户定级"])
 
 
 @app.on_event("startup")

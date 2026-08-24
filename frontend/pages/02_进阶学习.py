@@ -91,7 +91,7 @@ if videos:
                 st.markdown(
                     f"UP主 **{video['creator']}**　"
                     f"视频平台 {video['platform']}　"
-                    f"⏱时长 {video['duration']}"
+                    f"时长 {video['duration']}"
                 )
 
                 topic_text = "　".join(
@@ -99,8 +99,8 @@ if videos:
                     for topic in video.get("topics", [])
                 )
                 st.markdown(
-                    f"适合 **阶段：** {video['level']}　"
-                    f"主题 **主题：** {topic_text}"
+                    f" **适合阶段：** {video['level']}　"
+                    f" **主题：** {topic_text}"
                 )
 
                 st.write(video["summary"])
