@@ -12,12 +12,14 @@
 
 WelMate（财伴）是一个「对话交互 + 引导推荐」双模驱动的个人理财学习助手，前后端分离，`main.py` 一键同时拉起 FastAPI 后端与 Streamlit 前端。
 
+首次进入会触发一次约 6–8 题的**自适应定级测试**，按答题情况在 **L1 零基础 ～ L3 进阶**（每 0.5 一档）之间定位你的起点；结果只存在你自己的浏览器里，用于各页面预选适合当前阶段的内容，也可随时在侧边栏「重新测试」。
+
 共四个学习模块，覆盖从零基础到投资实操的学习闭环：
 
 | 模块 | 说明 | 状态 |
 |------|------|------|
-| **基础理财认知** | 半引导式 AI 知识学习，**710 条知识库已全量入库 SQLite** | 已接入知识库+数据库 |
-| **进阶理财学习** | 聚合知名金融博主的选股/基金经验 | 已接入 |
+| **基础理财认知** | 半引导式 AI 知识学习 + DeepSeek 智能问答，**710 条知识库已全量入库 SQLite** | 已接入知识库+数据库 |
+| **进阶理财学习** | B 站金融学习视频库（51 个），按等级/主题/关键词筛选并预选 | 已接入 |
 | **模拟案例判断** | 复盘历史金融案例、作答评分 | 后端有，前端占位 |
 | **理财决策辅助** | 模拟买卖时机分析、研报解析 | 后端有，前端占位 |
 
@@ -93,25 +95,29 @@ uv run main.py
 ├── main.py                        # 一键启动入口（同时拉起前后端）
 ├── pyproject.toml                 # 依赖清单
 ├── backend/
-│   ├── app.py                     # FastAPI 应用入口，注册 5 组路由，启动时建表+入库
+│   ├── app.py                     # FastAPI 应用入口，注册 6 组路由，启动时建表+入库
 │   ├── config.py                  # 配置（读 .env）
 │   ├── database.py                # SQLAlchemy 引擎 + 建表
 │   ├── models.py                  # 知识库四张结构化表模型
 │   ├── seed_knowledge.py          # JSONL → SQLite 全量入库（幂等）
 │   ├── services/llm.py            # DeepSeek 大模型封装（流式/非流式）
 │   └── modules/
-│       ├── learning/              # 模块1：基础认知
+│       ├── learning/              # 模块1：基础认知 + 模块2视频接口
 │       │   ├── knowledge.py       # 知识库 loader（从数据库查询）
-│       │   ├── knowledge_base/    # 知识库原始源（all_knowledge_base.jsonl）
-│       │   ├── data.py            # 数据源薄封装
-│       │   └── router.py          # /recommend /chat
-│       ├── advanced/              # 模块2：进阶学习
+│       │   ├── knowledge_base/    # 知识库原始源（all_knowledge_base.jsonl，710 条）
+│       │   ├── data/              # B 站金融视频数据（bilibili_finance_learning_videos_all.json）
+│       │   ├── data.py            # 视频数据加载/筛选
+│       │   └── router.py          # /recommend /chat /videos
+│       ├── advanced/              # （旧）博主文章 /posts，当前前端未使用
 │       ├── simulation/            # 模块3：模拟判断
 │       ├── decision/              # 模块4：决策辅助
+│       ├── assessment/            # 用户定级测试（/question /grade，无状态自适应抽题判分）
+│       │   ├── questions.py       # 从知识库 quiz 字段解析选择题（82 道）
+│       │   └── router.py
 │       └── chat/                  # 智能对话（DeepSeek）
 └── frontend/
-    ├── app.py                     # Streamlit 多页导航
-    ├── components.py              # 公共 UI 组件
+    ├── app.py                     # Streamlit 多页导航 + 首次定级弹窗编排
+    ├── components.py              # 公共 UI 组件、定级弹窗、等级持久化（query param + localStorage）
     └── pages/                     # 4 个页面
 ```
 
@@ -145,7 +151,11 @@ SQLite 四张结构化表：knowledge_card / qa_pair / rag_chunk / b_layer_insig
 |------|------|------|
 | 获取推荐 | `GET /api/v1/learning/recommend?count=3&theme={可选}` | 从知识卡片采样 |
 | 关键词学习 | `POST /api/v1/learning/chat` `{"message":"复利"}` | 检索卡片+问答对，返回结构化讲解 |
-| 进阶文章 | `GET /api/v1/advanced/posts` | 博主文章列表 |
+| 学习视频 | `GET /api/v1/learning/videos?level=&topic=&keyword=` | B 站金融视频，按阶段/主题筛选（51 个） |
+| 视频推荐 | `GET /api/v1/learning/videos/recommend?level=L1&count=6` | 按阶段随机推荐视频 |
+| 抽题 | `GET /api/v1/assessment/question?difficulty=L2&exclude=id1,id2` | 按难度抽一道选择题（不含答案），桶空就近回退 |
+| 判题 | `POST /api/v1/assessment/grade` `{"id":"...","answer":"A"}` | 判分，返回正确字母与解析 |
+| 进阶文章 | `GET /api/v1/advanced/posts` | （旧）博主文章列表，当前前端未使用 |
 | 模拟案例 | `GET /api/v1/simulation/cases` `/answer` | 历史案例 |
 | 决策分析 | `POST /api/v1/decision/analyze` | 个股分析（模拟数据） |
 | 智能对话 | `POST /api/v1/chat/advice` `/advice/stream` | DeepSeek 大模型 |
@@ -163,7 +173,7 @@ SQLite 四张结构化表：knowledge_card / qa_pair / rag_chunk / b_layer_insig
   "common_misconception": "常见误区…",
   "quiz": {"question": "…", "answer": "…"},
   "theory_source": "《个人理财》第6版",
-  "difficulty": "L1零基础"
+  "difficulty": "L1"
 }
 ```
 
@@ -171,7 +181,27 @@ SQLite 四张结构化表：knowledge_card / qa_pair / rag_chunk / b_layer_insig
 
 ---
 
-## 六、常见问题排查
+## 六、用户定级系统
+
+首次访问没有等级时，前端弹出一个 `@st.dialog` 定级弹窗；后端是**无状态**的，只负责「抽一道题」和「判一道题」，自适应流程全部由前端驱动。
+
+- **题库**：直接从知识库 `knowledge_card` 的 `quiz` 字段解析出规范选择题（题干含 ≥3 个 A/B/C/D 选项、答案以字母开头），共 **82 道**，按难度分桶：L1(36) / L1.5(2) / L2(29) / L2.5(10) / L3(5)，进程内 `lru_cache` 缓存，重启即重载。
+- **自适应算法**：从 L2 起步，答对难度 +0.5、答错 −0.5；L3 连对 2 题触顶、L1 连错 2 题触底。至少答 5 题才允许提前终止，最多 8 题，避免少量题目过早定级。
+- **就近回退**：指定难度桶抽完时，后端按 ±0.5 / ±1.0 / ±1.5 档自动回退相邻难度；`exclude` 参数传本次已出过的题 id，避免重题。
+- **等级持久化**：结果同时写入 URL query param（`?ul=L2`，Python 端单一可信源，立即生效）和浏览器 `localStorage`（跨标签/重开浏览器保持），刷新或外链分享都不丢；「重新测试」会一并清除。
+- **消费方**：基础认知页显示当前等级，进阶视频页按等级默认预选视频。
+
+| 等级 | 名称 | 定位 |
+|------|------|------|
+| L1 | 零基础 | 预算、储蓄、复利等基础概念 |
+| L1.5 | 入门预备 | 可开始接触基金、债券等入门产品 |
+| L2 | 入门 | 系统学习资产配置与基金选择 |
+| L2.5 | 进阶预备 | 组合理论、估值、宏观政策 |
+| L3 | 进阶 | 衍生品、期权策略、货币政策传导 |
+
+---
+
+## 七、常见问题排查
 
 | 现象 | 原因 | 解决 |
 |------|------|------|
@@ -180,6 +210,8 @@ SQLite 四张结构化表：knowledge_card / qa_pair / rag_chunk / b_layer_insig
 | 模块1 `/recommend` 无内容 | 数据库没内容 | 重启后端，seed_knowledge 会按 hash 自动重灌知识库 |
 | Streamlit 起不来 | venv 缺 streamlit | `uv pip install streamlit` |
 | 智能对话不可用 | 未配置 DeepSeek key | 在 `.env` 填 `DEEPSEEK_API_KEY` |
+| 定级测试题目加载/提交失败 | 后端没起来或网络抖动 | 弹窗内点「重试」；仍失败则重启后端（题库从 JSONL 解析，无需建表） |
+| 想重置等级 / 换个起点 | 已记录的等级想重测 | 侧边栏「重新测试」会清掉 `?ul=` 与 localStorage 后重弹 |
 
 ### 常用命令
 
@@ -199,9 +231,10 @@ uv run uvicorn backend.app:app --port 8000 --reload
 
 ---
 
-## 七、Roadmap（规划中）
+## 八、Roadmap（规划中）
 
-- [ ] `/recommend` 升级：按难度/主题的智能动态推荐（替代随机采样）
+- [ ] `/recommend` 升级：结合用户定级做按难度/主题的智能动态推荐（替代随机采样）
 - [ ] `/chat` 接入 RAG + DeepSeek 做深度指导（WebChat 概念，对应 `rag_chunk`）
 - [ ] 前端接上 3、4 模块已实现的接口
 - [ ] 模拟判断 / 决策辅助接入 AkShare / BaoStock 实时行情
+- [ ] 定级题库扩充：当前 L1.5/L3 题量偏少，补充规范选择题
