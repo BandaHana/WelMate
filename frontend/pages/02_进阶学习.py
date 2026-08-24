@@ -5,7 +5,7 @@ import streamlit as st
 
 API_URL = "http://127.0.0.1:8000/api/v1/learning/videos"
 
-st.title("🎓 进阶理财学习")
+st.title(" 进阶理财学习")
 st.markdown("> 根据学习阶段和主题，选择适合自己的金融学习视频")
 
 # 获取后端视频数据
@@ -89,9 +89,9 @@ if videos:
             with left:
                 st.subheader(video["title"])
                 st.markdown(
-                    f"👤 **{video['creator']}**　"
-                    f"📺 {video['platform']}　"
-                    f"⏱️ {video['duration']}"
+                    f"UP主 **{video['creator']}**　"
+                    f"视频平台 {video['platform']}　"
+                    f"⏱时长 {video['duration']}"
                 )
 
                 topic_text = "　".join(
@@ -99,8 +99,8 @@ if videos:
                     for topic in video.get("topics", [])
                 )
                 st.markdown(
-                    f"🎯 **阶段：** {video['level']}　"
-                    f"🏷️ **主题：** {topic_text}"
+                    f"适合 **阶段：** {video['level']}　"
+                    f"主题 **主题：** {topic_text}"
                 )
 
                 st.write(video["summary"])
