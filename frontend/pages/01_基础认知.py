@@ -32,7 +32,6 @@ with top_left:
         _m = LEVEL_META[_user_level]
         st.markdown(
             f"> {_m['emoji']} 当前等级 **{_user_level} · {_m['label']}**"
-            f" · 半引导式 AI 知识学习 · 知识源自经典理财教材"
         )
     else:
         st.markdown("> 半引导式 AI 知识学习 · 知识源自经典理财教材")
