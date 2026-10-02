@@ -38,14 +38,20 @@ class SimulationTests(unittest.TestCase):
             feedback=c.post('/api/v1/simulation/answer',json=payload,headers=a).json()
             self.assertEqual(feedback['score'],4)
             self.assertEqual([p['score'] for p in feedback['scores']],[4,0,0])
+            self.assertIn('以后一定盈利',feedback['answer_details'][1]['selected'])
+            self.assertIn('必要开支',feedback['answer_details'][1]['reference'])
             history=c.get('/api/v1/simulation/history',headers=a).json()
             self.assertEqual(history['review_topics'][0]['theme'],'风险与配置')
             self.assertTrue(c.get('/api/v1/learning/related?theme=风险与配置').json()['cards'])
             with SessionLocal() as db:
                 row=db.get(SimulationCase,1)
-                row.content={**row.content,'explanation':'未来修订'};db.commit()
+                row.content={**row.content,'explanation':'未来修订','fact_question':'未来新题干',
+                             'fact_options':[dict(key='A',label='新的选项'),dict(key='B',label='另一选项'),dict(key='C',label='第三选项')]};db.commit()
             replay=c.post('/api/v1/simulation/answer',json=payload,headers=a).json()
             self.assertEqual(replay['explanation'],feedback['explanation'])
+            stored=c.get(f"/api/v1/simulation/attempts/{payload['attempt_id']}",headers=a).json()
+            self.assertEqual(stored['answer_details'],feedback['answer_details'])
+            self.assertNotEqual(stored['answer_details'][1]['question'],'未来新题干')
             self.assertEqual(c.get(f"/api/v1/simulation/attempts/{payload['attempt_id']}",headers={'X-Learner-Id':str(uuid4())}).status_code,404)
             for _ in range(10):
                 c.post('/api/v1/simulation/answer',json={**payload,'fact_choice':'A','reason_choice':'A','attempt_id':str(uuid4())},headers=a)

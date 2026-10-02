@@ -6,6 +6,32 @@ from frontend.config import api_url
 from frontend.pathways import topic_links
 
 URL = api_url('simulation')
+
+
+def show_feedback(feedback, show_prompt=False, key='current_feedback'):
+    if show_prompt and feedback.get('known_information'):
+        with st.expander('作答时的资料'):
+            st.caption('判断日期：'+feedback['decision_at'])
+            st.write(feedback['known_information'])
+            for i,source in enumerate(feedback.get('sources',[])):
+                st.link_button(f"{source['title']}（{source['published']}）",source['url'],key=f'{key}_known_{i}')
+    scores=feedback.get('scores',[])
+    if scores:
+        st.dataframe([{'评分项':r['dimension'],'得分':r['score'],'满分':r['max_score']} for r in scores],hide_index=True,key=f'{key}_scores')
+    for answer in feedback.get('answer_details',[]):
+        st.markdown(f"**{answer['dimension']}**：{answer['question']}")
+        st.write('你的选择：'+answer['selected'])
+        st.write('参考选择：'+answer['reference'])
+    if not feedback.get('answer_details') and feedback.get('correct_letter'):
+        st.caption(f"旧版反馈的参考选项：判断 {feedback['correct_letter']}、事实 {feedback['fact_answer']}、依据 {feedback['reason_answer']}；没有保存当时的选项文字。")
+    st.write(feedback.get('explanation',''))
+    if feedback.get('outcome'):
+        st.subheader('提交后复盘')
+        st.write(feedback['outcome']);st.caption(feedback['alternative'])
+        for i,source in enumerate(feedback.get('outcome_sources',[])):
+            st.link_button(f"{source['title']}（{source['published']}）",source['url'],key=f'{key}_outcome_{i}')
+
+
 st.title('模拟案例判断')
 st.caption('仅依据判断时点已公开的材料和题目条件作答；后续资料在提交后显示。')
 try:
@@ -50,11 +76,7 @@ if filtered:
     if state['feedback']:
         f=state['feedback']
         (st.success if f['correct'] else st.warning)(f"本次得分 {f['score']} / 10")
-        st.dataframe(f['scores'],hide_index=True)
-        st.write(f['explanation'])
-        st.subheader('提交后复盘')
-        st.write(f['outcome']); st.caption(f['alternative'])
-        for s in f['outcome_sources']: st.link_button(f"{s['title']}（{s['published']}）",s['url'])
+        show_feedback(f)
         topic_links(case['theme'],key)
         if st.button('再练一次'):
             st.session_state[key]={'attempt_id':str(uuid4()),'feedback':None}; st.rerun()
@@ -68,11 +90,11 @@ try:
     a,b=st.columns(2)
     a.metric('作答次数',history['total_attempts']);b.metric('满分率',f"{history['correct_rate']}%")
     if history['recent']:
-        st.dataframe([{k:v for k,v in r.items() if k not in ('scores','attempt_id')} for r in history['recent']],hide_index=True)
+        st.dataframe([{'案例':r['title'],'主题':r['theme'],'判断选项':r['choice'],'总分':r['score'],'作答时间':r['created_at']} for r in history['recent']],hide_index=True)
         selected=st.selectbox('回看一条记录',history['recent'],format_func=lambda r:f"{r['title']} · {r['score']} 分 · {r['created_at']}")
         if st.button('查看记录解析'):
             result=api.get(f"{URL}/attempts/{selected['attempt_id']}",timeout=10);result.raise_for_status()
-            st.write(result.json().get('explanation'));st.dataframe(result.json().get('scores',[]),hide_index=True)
+            show_feedback(result.json(),show_prompt=True,key='history_feedback')
     for i,review in enumerate(history['review_topics']):
         st.markdown(f"**建议复习：{review['theme']}** · {review['reason']}")
         topic_links(review['theme'],f'review_{i}')

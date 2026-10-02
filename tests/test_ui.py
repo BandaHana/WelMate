@@ -86,6 +86,9 @@ class UITests(unittest.TestCase):
             button.click().run(timeout=15)
             self.assertTrue(any('本次得分 10' in x.value for x in at.success))
             self.assertEqual(at.metric[0].value,'1')
+            next(b for b in at.button if b.label=='查看记录解析').click().run(timeout=15)
+            self.assertGreaterEqual(sum('参考选择：' in x.value for x in at.markdown),6)
+            self.assertTrue(any(x.label=='作答时的资料' for x in at.expander))
         self.run_page('views/03_模拟判断.py',action)
 
     def test_report_form_shows_input_evidence(self):

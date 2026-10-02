@@ -44,10 +44,21 @@ def grade(case, choice, fact_choice, reason_choice):
              dict(dimension='事实识别', score=3 if fact_choice == case['fact_answer'] else 0, max_score=3),
              dict(dimension='判断依据与风险意识', score=3 if reason_choice == case['reason_answer'] else 0, max_score=3)]
     total = sum(p['score'] for p in parts)
+    answers=[]
+    for dimension,question,options,selected,reference in [
+        ('判断',case['question'],case['options'],choice,case['answer']),
+        ('事实识别',case['fact_question'],case['fact_options'],fact_choice,case['fact_answer']),
+        ('判断依据与风险意识',case['reason_question'],case['reason_options'],reason_choice,case['reason_answer']),
+    ]:
+        labels={o['key']:o['label'] for o in options}
+        answers.append(dict(dimension=dimension,question=question,
+                            selected=f'{selected}. {labels[selected]}',reference=f'{reference}. {labels[reference]}'))
     return dict(correct=total == 10, score=total, scores=parts, correct_letter=case['answer'],
                 fact_answer=case['fact_answer'], reason_answer=case['reason_answer'], explanation=case['explanation'],
                 outcome=case['outcome'], outcome_sources=case['outcome_sources'], alternative=case['alternative'],
-                theme=case['theme'], title=case['title'], submitted=dict(choice=choice, fact_choice=fact_choice, reason_choice=reason_choice))
+                theme=case['theme'], title=case['title'], answer_details=answers,
+                decision_at=case['decision_at'],known_information=case['known_information'],sources=case['sources'],
+                submitted=dict(choice=choice, fact_choice=fact_choice, reason_choice=reason_choice))
 
 
 def statistics(db, learner):
