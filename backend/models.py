@@ -90,3 +90,14 @@ class LearningProgress(Base):
     learner_id = Column(String, primary_key=True)
     card_id = Column(String, primary_key=True)
     learned_at = Column(DateTime(timezone=True), default=utc_now)
+
+
+class SimulationAttempt(Base):
+    __tablename__ = 'simulation_attempt'
+    id = Column(String, primary_key=True)
+    learner_id = Column(String, index=True, nullable=False)
+    case_id = Column(Integer, nullable=False)
+    choice = Column(String, nullable=False)
+    correct = Column(Boolean, nullable=False)
+    score = Column(Integer, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now)

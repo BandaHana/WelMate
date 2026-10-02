@@ -1,76 +1,39 @@
-"""模块3: 模拟案例判断 - 历史案例库"""
-
+"""Risk exercises; scoring evaluates stated conditions, not future returns."""
 CASES = [
     {
-        "id": 1,
-        "title": "2008 年金融危机 — 雷曼兄弟倒闭",
-        "year": 2008,
-        "background": """2008年9月，美国第四大投资银行雷曼兄弟宣布破产，全球股市暴跌。
-        此时你持有大量美股，市场一片恐慌，所有新闻都在说"百年一遇的金融危机"。""",
-        "options": [
-            {"key": "up", "label": "抄底买入 — 危机就是机会"},
-            {"key": "down", "label": "清仓离场 — 现金为王"},
-            {"key": "sideways", "label": "按兵不动 — 等待观望"},
-        ],
-        "answer": "down",
-        "explanation": """**正确答案：清仓离场。**
-
-2008年9月雷曼破产只是危机的开始，后续标普500从 1250 点继续暴跌至 676 点（2009年3月），
-跌幅超过 45%。真正的底部在 6 个月后才出现。
-
-正确做法：卖出避险，持有现金或黄金，等市场企稳后再分批入场。
-抄底的人在半山腰就被套牢了。
-
-来源：《金融危机史》- 金德尔伯格
-""",
-        "type": "free",
+        'id':1, 'title':'2008 年金融危机 — 流动性冲击', 'year':2008,
+        'background':'2008 年 9 月雷曼兄弟申请破产，金融市场融资压力加剧。假设你把短期生活备用金全部放进波动较大的资产，未来一个月还需要支付必要开支。',
+        'question':'在这个情境中，最应先识别哪项风险？',
+        'options':[{'key':'A','label':'资产价格下跌且短期用钱，可能被迫在不利时点卖出'},
+                   {'key':'B','label':'大跌后一定立即反弹，因此没有流动性风险'},
+                   {'key':'C','label':'只要是历史知名事件，就能准确预测市场底部'}],
+        'answer':'A',
+        'explanation':'短期必要开支与波动资产的期限不匹配，可能使你被迫出售资产。案例考察流动性需求识别，不根据后来走势判定买入或卖出的唯一正确时点。',
+        'sources':[{'title':'美联储：2008 年危机与雷曼事件','url':'https://www.federalreserve.gov/boarddocs/rptcongress/annual08/sec1/c1.htm'},
+                   {'title':'Investor.gov：投资期限与风险承受能力','url':'https://www.investor.gov/introduction-investing/getting-started/asset-allocation'}],
     },
     {
-        "id": 2,
-        "title": "2020 年疫情暴跌 — 该不该跑？",
-        "year": 2020,
-        "background": """2020年3月，新冠疫情全球蔓延，美股一周内熔断 4 次，道指暴跌超 30%。
-        市场恐慌情绪达到顶峰，你手中的基金已经亏了 25%。""",
-        "options": [
-            {"key": "up", "label": "加仓定投 — 别人恐惧我贪婪"},
-            {"key": "down", "label": "全部赎回 — 保住剩余本金"},
-            {"key": "sideways", "label": "继续定投 — 按计划执行"},
-        ],
-        "answer": "up",
-        "explanation": """**正确答案：加仓定投（别人恐惧我贪婪）。**
-
-2020年3月是史上最短的熊市之一。标普500在 2020年8月就收复了全部失地，
-随后在 2021 年创下新高。如果在暴跌时坚持定投甚至加倍买入，收益非常可观。
-
-核心教训：**危机中要保持冷静，定投最大的优势就是克服情绪。**
-
-来源：《漫步华尔街》- 伯顿·马尔基尔
-""",
-        "type": "free",
+        'id':2,'title':'2020 年疫情冲击 — 波动中的判断依据','year':2020,
+        'background':'2020 年疫情冲击引发金融市场波动。假设你持有的基金出现亏损，但还不知道自己的用款时间、资产集中程度和可承受损失。',
+        'question':'评估是否调整持仓，首先应补充哪组信息？',
+        'options':[{'key':'A','label':'投资期限、资金用途、风险承受能力与组合配置'},
+                   {'key':'B','label':'只看当前跌幅，越跌就必然越值得买'},
+                   {'key':'C','label':'只看朋友是否盈利，照搬朋友的仓位'}],
+        'answer':'A',
+        'explanation':'同一个市场情境，对短期需要用款和长期投资的人可能意味着不同选择。先明确期限和风险承受能力，再检查组合配置；仅凭跌幅或他人收益不足以支持个人决策。',
+        'sources':[{'title':'美联储：2020 年疫情及金融环境','url':'https://www.federalreserve.gov/newsevents/pressreleases/monetary20200315a.htm'},
+                   {'title':'Investor.gov：资产配置','url':'https://www.investor.gov/introduction-investing/getting-started/asset-allocation'}],
     },
     {
-        "id": 3,
-        "title": "2015 年 A 股股灾 — 杠杆牛市的崩塌",
-        "year": 2015,
-        "background": """2015年6月，A股上证指数从 5178 点开始暴跌，两周内跌去 30%。
-        你周围的朋友都在用"配资"加杠杆炒股，有人一周赚了 50%。""",
-        "options": [
-            {"key": "up", "label": "跟着加杠杆 — 别人都在赚"},
-            {"key": "down", "label": "获利了结 — 落袋为安"},
-            {"key": "sideways", "label": "不动也不加 — 保持现状"},
-        ],
-        "answer": "down",
-        "explanation": """**正确答案：获利了结。**
-
-2015年6月-2016年1月，A股经历了三轮大跌，上证指数从 5178 跌至 2638，
-跌幅近 50%。使用配资（杠杆）的人大多数爆仓出局，本金归零。
-
-教训：**不要用杠杆炒股。** 杠杆会放大收益，更会放大亏损。
-当市场狂热到"人人都在赚钱"时，就是离场的信号。
-
-来源：《中国股市记忆》- 央视纪录片
-""",
-        "type": "premium",
+        'id':3,'title':'融资情境 — 杠杆如何放大损失','year':None,
+        'background':'教学假设：你用自有资金 5 万元，加上借款 5 万元，买入总值 10 万元的证券。证券价值下跌 20%，暂不考虑利息、交易费用和强制平仓。',
+        'question':'此时自有权益的损失比例是多少？',
+        'options':[{'key':'A','label':'20%，与证券跌幅相同'},
+                   {'key':'B','label':'40%，证券价值 8 万元扣除借款后剩 3 万元'},
+                   {'key':'C','label':'0%，借款会自动抵消损失'}],
+        'answer':'B',
+        'explanation':'原有权益 5 万元，下跌后证券价值 8 万元，借款仍为 5 万元，因此权益剩 3 万元，损失为 2/5=40%。实际融资还可能涉及利息、追加保证金和强制平仓。此处为算术教学情境。',
+        'sources':[{'title':'SEC：保证金账户风险说明','url':'https://www.sec.gov/files/investor/alerts/ib_marginaccounts.pdf'}],
     },
 ]
 
@@ -79,8 +42,5 @@ def get_all_cases():
     return CASES
 
 
-def get_case_by_id(case_id: int):
-    for c in CASES:
-        if c["id"] == case_id:
-            return c
-    return None
+def get_case_by_id(case_id):
+    return next((c for c in CASES if c['id']==case_id), None)

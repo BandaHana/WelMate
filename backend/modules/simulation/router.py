@@ -1,89 +1,70 @@
-"""模块3: 模拟案例判断 - API 路由"""
-
-from fastapi import APIRouter
+"""Historical risk exercises with answers disclosed only after submission."""
+from uuid import uuid4, UUID
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from typing import List, Dict
-
+from sqlalchemy.orm import Session
+from ...database import get_db
+from ...identity import learner_id
+from ...models import SimulationAttempt
 from .data import get_all_cases, get_case_by_id
 
 router = APIRouter()
 
 
-# ── 用户作答记录（内存版，重启会清零；后续可改数据库） ──
-history_store: List[Dict] = []
-
-
 class AnswerRequest(BaseModel):
     case_id: int
-    choice: str  # "up" / "down" / "sideways"
+    choice: Literal['A','B','C','D']
+    attempt_id: UUID
 
 
-class AnswerResponse(BaseModel):
-    correct: bool
-    score: int
-    explanation: str
-    total_attempts: int
-    correct_rate: float
+def public_case(case):
+    return {k:v for k,v in case.items() if k not in ('answer','explanation')}
 
 
-@router.get("/cases")
-def list_cases(paid: bool = False):
-    """获取案例列表。paid=True 可看全部（含付费案例）"""
-    cases = get_all_cases()
-    if not paid:
-        cases = [c for c in cases if c["type"] != "premium"]
-    return cases
+def statistics(db, learner):
+    rows = db.query(SimulationAttempt).filter_by(learner_id=learner).order_by(SimulationAttempt.created_at.desc()).all()
+    correct = sum(r.correct for r in rows)
+    return dict(total_attempts=len(rows), correct_count=correct,
+                correct_rate=round(correct / len(rows)*100,1) if rows else 0,
+                recent=[dict(case_id=r.case_id,choice=r.choice,correct=r.correct,score=r.score,created_at=r.created_at) for r in rows[:10]])
 
 
-@router.get("/cases/{case_id}")
+@router.get('/cases')
+def list_cases():
+    return [public_case(c) for c in get_all_cases()]
+
+
+@router.get('/cases/{case_id}')
 def get_case(case_id: int):
-    """获取单个案例详情"""
     case = get_case_by_id(case_id)
     if not case:
-        return {"error": "案例不存在"}
-    return case
+        raise HTTPException(404,'案例不存在')
+    return public_case(case)
 
 
-@router.post("/answer", response_model=AnswerResponse)
-def submit_answer(req: AnswerRequest):
-    """用户作答 → 返回评分和解析"""
+@router.post('/answer')
+def submit_answer(req: AnswerRequest, learner: str = Depends(learner_id), db: Session = Depends(get_db)):
     case = get_case_by_id(req.case_id)
     if not case:
-        return AnswerResponse(correct=False, score=0, explanation="案例不存在", total_attempts=0, correct_rate=0)
-
-    correct = req.choice == case["answer"]
-    score = 10 if correct else 0
-
-    # 记录历史
-    history_store.append({
-        "case_id": req.case_id,
-        "choice": req.choice,
-        "correct": correct,
-        "score": score,
-    })
-
-    total = len(history_store)
-    correct_count = sum(1 for h in history_store if h["correct"])
-    rate = round(correct_count / total * 100, 1) if total > 0 else 0
-
-    return AnswerResponse(
-        correct=correct,
-        score=score,
-        explanation=case["explanation"],
-        total_attempts=total,
-        correct_rate=rate,
-    )
+        raise HTTPException(404,'案例不存在')
+    if req.choice not in {o['key'] for o in case['options']}:
+        raise HTTPException(400,'答案不属于本题选项')
+    existing = db.get(SimulationAttempt,str(req.attempt_id))
+    if existing:
+        if existing.learner_id != learner or existing.case_id != req.case_id or existing.choice != req.choice:
+            raise HTTPException(409,'作答标识已使用，请开始新一轮练习')
+        row = existing
+    else:
+        correct = req.choice == case['answer']
+        row = SimulationAttempt(id=str(req.attempt_id),learner_id=learner,case_id=req.case_id,
+                                choice=req.choice,correct=correct,score=10 if correct else 0)
+        db.add(row); db.commit()
+    stats = statistics(db,learner)
+    return dict(correct=row.correct,score=row.score,correct_letter=case['answer'],explanation=case['explanation'],
+                total_attempts=stats['total_attempts'],correct_rate=stats['correct_rate'])
 
 
-@router.get("/history")
-def get_history():
-    """查看近期评估记录"""
-    recent = history_store[-10:]
-    total = len(history_store)
-    correct = sum(1 for h in history_store if h["correct"])
-    return {
-        "total_attempts": total,
-        "correct_count": correct,
-        "correct_rate": round(correct / total * 100, 1) if total > 0 else 0,
-        "recent": recent,
-    }
+@router.get('/history')
+def history(learner: str = Depends(learner_id), db: Session = Depends(get_db)):
+    return statistics(db,learner)

@@ -29,3 +29,6 @@ class UITests(unittest.TestCase):
     def test_learning_and_video_pages_render(self):
         self.run_page(None)
         self.run_page('pages/02_进阶学习.py')
+
+    def test_simulation_page_renders(self):
+        self.run_page('pages/03_模拟判断.py')
