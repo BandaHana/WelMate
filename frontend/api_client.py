@@ -59,3 +59,7 @@ def stream_chat(url, payload, sources):
                     completed = True
     if not completed:
         raise RuntimeError('问答响应中断，请重试')
+
+
+def delete(url, **kwargs):
+    return httpx.delete(url, headers=headers(), **kwargs)

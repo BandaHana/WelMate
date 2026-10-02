@@ -101,3 +101,15 @@ class SimulationAttempt(Base):
     correct = Column(Boolean, nullable=False)
     score = Column(Integer, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utc_now)
+
+
+class SimulatedPosition(Base):
+    __tablename__ = 'simulated_position'
+    learner_id = Column(String, primary_key=True)
+    symbol = Column(String, primary_key=True)
+    name = Column(String, nullable=False)
+    shares = Column(Integer, nullable=False)
+    entry_price = Column(Float, nullable=False)
+    source = Column(String, nullable=False)
+    as_of = Column(String, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now)

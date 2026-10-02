@@ -32,3 +32,6 @@ class UITests(unittest.TestCase):
 
     def test_simulation_page_renders(self):
         self.run_page('pages/03_模拟判断.py')
+
+    def test_decision_page_renders(self):
+        self.run_page('pages/04_决策辅助.py')
