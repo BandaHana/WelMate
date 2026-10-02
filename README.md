@@ -1,240 +1,121 @@
 # WelMate 财伴
 
-> 成长陪伴式个人理财助手（AI Agent）
+本地理财学习助手，使用 FastAPI、Streamlit 和 SQLite。二期核心软件功能已按优先级补齐；真实外部接口、全量资料审校及真人试用仍待验收，详见 [二期记录](PHASE2.md)。
 
-技术形态：**AI Agent** ｜ 部署形态：**云端 SaaS** ｜ 技术基座：**金融垂类专属大模型**
+| 功能 | 当前能力 |
+|---|---|
+| 用户定级 | 102 道题，5–8 题自适应测评；L1.5 为 12 题、L3 为 15 题 |
+| 基础认知 | 710 条知识记录；分级/主题推荐、已学记录、最近案例薄弱主题优先；同义词检索及未命中学习入口 |
+| AI 问答 | 本地检索增强、来源展示、最近 12 条上下文及 SSE；模型失败时展示知识库依据 |
+| 进阶学习 | 51 条视频索引；主题/等级筛选，完成、收藏、稍后再学；视频资料核验待完成 |
+| 模拟判断 | 10 个历史资料案例 + 1 个算术教学情境；判断/事实/依据三项评分，历史快照、最近十次复习入口 |
+| 决策辅助 | Tushare 有日期的 A 股日线/指标/公告查询，本地缓存和关注记录；研报原文数字定位及手工指标核对 |
 
-目标群体：零基础用户 · 技能提升者 · 行情追踪者
+知识、视频和案例共用八类学习主题，页面可相互跳转。正式流程使用关注列表；旧版模拟持仓仅保留兼容接口和数据。
 
----
-
-## 一、项目简介
-
-WelMate（财伴）是一个「对话交互 + 引导推荐」双模驱动的个人理财学习助手，前后端分离，`main.py` 一键同时拉起 FastAPI 后端与 Streamlit 前端。
-
-首次进入会触发一次约 6–8 题的**自适应定级测试**，按答题情况在 **L1 零基础 ～ L3 进阶**（每 0.5 一档）之间定位你的起点；结果只存在你自己的浏览器里，用于各页面预选适合当前阶段的内容，也可随时在侧边栏「重新测试」。
-
-共四个学习模块，覆盖从零基础到投资实操的学习闭环：
-
-| 模块 | 说明 | 状态 |
-|------|------|------|
-| **基础理财认知** | 半引导式 AI 知识学习 + DeepSeek 智能问答，**710 条知识库已全量入库 SQLite** | 已接入知识库+数据库 |
-| **进阶理财学习** | B 站金融学习视频库（51 个），按等级/主题/关键词筛选并预选 | 已接入 |
-| **模拟案例判断** | 复盘历史金融案例、作答评分 | 后端有，前端占位 |
-| **理财决策辅助** | 模拟买卖时机分析、研报解析 | 后端有，前端占位 |
-
----
-
-## 二、技术栈
-
-- **后端**：FastAPI + SQLAlchemy + OpenAI-兼容客户端（DeepSeek）
-- **前端**：Streamlit（多页导航）
-- **存储**：SQLite（知识库四张结构化表，启动时自动从 JSONL 全量入库）
-- **依赖管理**：`venv` + `pip` / `uv`（见 `pyproject.toml`）
-
----
-
-## 三、快速启动
-
-### 1. 使用 uv 安装依赖
+## 快速启动
 
 ```bash
-uv sync
-```
-
-> 如果没有安装 uv：
-> ```bash
-> pip install uv
-> ```
-> 然后再执行 `uv sync`。
->
-> 不用 uv 的备选：
-> ```bash
-> python3 -m venv .venv
-> .venv/bin/pip install fastapi uvicorn[standard] streamlit httpx python-dotenv sqlalchemy openai
-> ```
-
-### 2. 配置环境变量（可选）
-
-`.env`（参照 `backend/config.py`），关键项：
-
-```bash
-DEEPSEEK_API_KEY=你的key       # 可选：前端未输入 Key 时的后端兜底
-DEFAULT_MODEL=deepseek-v4-flash
-DEFAULT_REASONING_EFFORT=medium
-API_PORT=8000
-STREAMLIT_PORT=8501
-```
-
-### 3. 一键启动
-
-```bash
+uv sync --frozen
+cp .env.example .env
+uv run python main.py --check
 uv run python main.py
-# 也可以简写为（uv 会自动用项目 Python 执行 .py 脚本）：
-uv run main.py
 ```
 
-`main.py` 会自动：
-- 用 uv 环境中的 Python 启动 **uvicorn 后端**（端口 8000，带 `--reload`）
-- 用同一解释器启动 **Streamlit 前端**（端口 8501）
+前端：http://127.0.0.1:8501；API 文档：http://127.0.0.1:8000/docs；健康检查：http://127.0.0.1:8000/health。
 
-启动后访问两个地址：
+启动入口检查配置、依赖和端口，等待后端就绪后启动前端；任一进程退出会清理另一个进程。Ctrl+C 停止。默认后端修改后需重启，`DEV_RELOAD=true` 可开启开发重载。
 
-| 服务 | 地址 |
-|------|------|
-| 前端页面 | http://localhost:8501 |
-| 后端 API | http://localhost:8000/docs （Swagger 文档） |
-| 健康检查 | http://localhost:8000/ |
+`.env.example` 包含端口、模型和数据库设置。前端使用 `API_BASE_URL`，未配置时按 `API_PORT` 连接本机。SQLite 默认位于项目根目录 `finaca.db`。
 
----
+可选外部服务配置：
 
-## 四、项目结构
+- `DEEPSEEK_API_KEY`：增强问答，也可在页面输入，仅用于本次会话。默认模型 `deepseek-flash`；参数见 [DeepSeek 官方说明](https://api-docs.deepseek.com/)及[思考模式说明](https://api-docs.deepseek.com/guides/thinking_mode/)。真实模型调用尚未验收。
+- `TUSHARE_TOKEN`：在本地 `.env` 填写已有 Token，并确认对应接口权限。日线、估值、公告等可能有不同权限，详见 [数据来源](docs/DATA_SOURCES.md)。真实成功调用尚未验收。
 
-```
-.
-├── main.py                        # 一键启动入口（同时拉起前后端）
-├── pyproject.toml                 # 依赖清单
-├── backend/
-│   ├── app.py                     # FastAPI 应用入口，注册 6 组路由，启动时建表+入库
-│   ├── config.py                  # 配置（读 .env）
-│   ├── database.py                # SQLAlchemy 引擎 + 建表
-│   ├── models.py                  # 知识库四张结构化表模型
-│   ├── seed_knowledge.py          # JSONL → SQLite 全量入库（幂等）
-│   ├── services/llm.py            # DeepSeek 大模型封装（流式/非流式）
-│   └── modules/
-│       ├── learning/              # 模块1：基础认知 + 模块2视频接口
-│       │   ├── knowledge.py       # 知识库 loader（从数据库查询）
-│       │   ├── knowledge_base/    # 知识库原始源（all_knowledge_base.jsonl，710 条）
-│       │   ├── data/              # B 站金融视频数据（bilibili_finance_learning_videos_all.json）
-│       │   ├── data.py            # 视频数据加载/筛选
-│       │   └── router.py          # /recommend /chat /videos
-│       ├── advanced/              # （旧）博主文章 /posts，当前前端未使用
-│       ├── simulation/            # 模块3：模拟判断
-│       ├── decision/              # 模块4：决策辅助
-│       ├── assessment/            # 用户定级测试（/question /grade，无状态自适应抽题判分）
-│       │   ├── questions.py       # 从知识库 quiz 字段解析选择题（82 道）
-│       │   └── router.py
-│       └── chat/                  # 智能对话（DeepSeek）
-└── frontend/
-    ├── app.py                     # Streamlit 多页导航 + 首次定级弹窗编排
-    ├── components.py              # 公共 UI 组件、定级弹窗、等级持久化（query param + localStorage）
-    └── pages/                     # 4 个页面
-```
+缺少 Key/Token 时，定级、知识、案例、视频索引、研报文本解析、手工指标核对和关注列表仍可使用。视频播放和外部数据查询需要联网。
 
----
+## 数据及持久化
 
-## 五、知识库接入说明（模块1）
+知识源 `backend/modules/learning/knowledge_base/all_knowledge_base.jsonl` 含 289 张卡片、205 对问答、167 个 RAG 切块及 49 条通俗话术。启动按源文件哈希同步知识表；个人学习、视频状态、关注、案例作答和反馈快照保留。原始书籍 PDF 不提交仓库。本轮校正五张卡片的部分内容，全库内容审校尚未完成。
 
-第一模块已从「写死的 5 条占位内容」升级为 **JSONL → SQLite 全量入库** 的完整链路：
+定级保存在浏览器及 `?ul=` 参数。浏览器生成持久化 UUID，API 通过 `X-Learner-Id` 隔离本地记录。清除站点数据会生成新标识，旧记录仍在数据库中；复制 URL 只携带等级。这是本地匿名学习机制，不是账号鉴权。默认服务仅监听本机。
 
-```
-backend/modules/learning/knowledge_base/all_knowledge_base.jsonl
-        │  （seed_knowledge.py · 启动时读取本地 knowledge_base/all_knowledge_base.jsonl 并 hash 幂等重灌）
-        ▼
-SQLite 四张结构化表：knowledge_card / qa_pair / rag_chunk / b_layer_insight
-        │  （knowledge.py 从数据库查询 + 渲染 + 检索）
-        ▼
-/recommend  /chat
-```
+新增表由启动自动建表创建；旧数据不删除，通用 schema 迁移框架尚未引入。备份时停止服务并复制 SQLite 文件。公开 SaaS 的登录、授权、HTTPS 和部署属于后续范围。
 
-- **JSONL 单源维护**：`.../knowledge_base/all_knowledge_base.jsonl`（710 条），改它+重启即重灌
-- **记录类型**：`knowledge_card` 知识卡片(289) / `qa_pair` 问答对(205) / `rag_chunk` RAG 切块(167) / `b_layer_insight` 通俗话术(49)
-- **四张表**：字段完整建模 + `raw_json` 存原始完整记录，保证全量无损
-- **知识来源分层**：
-  - A-教材骨架：6 本权威教材精读（个人理财 / Investments / 货币金融学 / 金融市场基础知识 / 证券投资基金 / 西方经济学）
-  - B-通俗读物：5 本通俗书的话术、比喻、误区
-  - C-官方投教：证监会、上交所、人民银行的权威口径兜底
+## 数据展示边界
 
-### 接口
+股票页展示**所标交易日期的未复权日线收盘资料**，不表示盘中实时价格。只在用户主动查询/刷新时访问服务商；行情缓存十五分钟，强制刷新也至少间隔一分钟。停牌、休市、字段权限不足、限流或断网时，显示明确提示；如存在不超过三十天的缓存，标明旧缓存及数据日期。没有可核验价格时不编造数字，也不生成价格分析。
 
-| 接口 | 路径 | 说明 |
-|------|------|------|
-| 获取推荐 | `GET /api/v1/learning/recommend?count=3&theme={可选}` | 从知识卡片采样 |
-| 关键词学习 | `POST /api/v1/learning/chat` `{"message":"复利"}` | 检索卡片+问答对，返回结构化讲解 |
-| 学习视频 | `GET /api/v1/learning/videos?level=&topic=&keyword=` | B 站金融视频，按阶段/主题筛选（51 个） |
-| 视频推荐 | `GET /api/v1/learning/videos/recommend?level=L1&count=6` | 按阶段随机推荐视频 |
-| 抽题 | `GET /api/v1/assessment/question?difficulty=L2&exclude=id1,id2` | 按难度抽一道选择题（不含答案），桶空就近回退 |
-| 判题 | `POST /api/v1/assessment/grade` `{"id":"...","answer":"A"}` | 判分，返回正确字母与解析 |
-| 进阶文章 | `GET /api/v1/advanced/posts` | （旧）博主文章列表，当前前端未使用 |
-| 模拟案例 | `GET /api/v1/simulation/cases` `/answer` | 历史案例 |
-| 决策分析 | `POST /api/v1/decision/analyze` | 个股分析（模拟数据） |
-| 智能对话 | `POST /api/v1/chat/advice` `/advice/stream` | DeepSeek 大模型 |
+关注列表保存标的和查看记录，不计算持仓收益。公司公告来自可选的公告索引接口，保留标题、披露日期和原文链接；权限不足时说明原因。没有接入通用新闻聚合或实时交易。
 
-**知识库格式**（`knowledge_card` 示例关键字段）：
+研报支持粘贴文本或上传 UTF-8 `.txt/.md`，20–50000 字。本地提取句子和最多 100 个数字、单位、字符位置及上下文；不推断财务口径，不验证报告真伪。PDF/OCR 和大模型深度研报分析未实现。指标录入/JSON 导入须提供来源与日期；缺失字段明确显示。
 
-```json
-{
-  "type": "knowledge_card",
-  "id": "GRLC-ch1-01",
-  "title": "什么是个人理财规划",
-  "plain_definition": "通俗定义…",
-  "example": "例子…",
-  "detail": "教材原文…",
-  "common_misconception": "常见误区…",
-  "quiz": {"question": "…", "answer": "…"},
-  "theory_source": "《个人理财》第6版",
-  "difficulty": "L1"
-}
+案例题面只提供判断时点资料，提交三项选择后才显示后续信息。按规则评分 4/3/3，总分 10；题面选择考查风险和条件，不按事后涨跌给交易决策定对错。每次提交保存当时题干、所选内容、参考选项、来源及反馈快照，历史回看可对照复盘；资料修订不改变过去的反馈。旧版记录未保存的选项文字不会补猜。案例官方来源日期已核对，团队交叉审校待完成。
+
+视频标题/作者/时长/摘要主要来自原索引。`scripts/audit_videos.py` 可核查公开元数据；当前平台接口无法访问，51 条均未完成核验，页面会显示状态。元数据匹配也不能替代人工观看与主题/摘要审校。
+
+## 主要接口
+
+均以 `/api/v1` 开头；个人记录接口需要 `X-Learner-Id`。
+
+| 方法/路径 | 说明 |
+|---|---|
+| GET `/assessment/question?difficulty=L2&exclude=...`，POST `/assessment/grade` | 隐藏答案的抽题、`{id, answer}` 判分 |
+| GET `/learning/recommend`、`/learning/themes`、`/learning/related` | 分级、主题及相关知识推荐 |
+| GET `/learning/search?keyword=...`，POST `/learning/chat` | 多结果及建议、单条知识查询 |
+| GET `/learning/progress`，PUT `/learning/progress/{card_id}` | 知识学习记录 |
+| GET `/learning/videos`、`/learning/videos/progress` | 视频索引及个人状态 |
+| PUT `/learning/videos/{bvid}/progress` | 可独立更新 `{completed?, favorite?, later?}` |
+| POST `/chat/advice`、`/chat/advice/stream` | 问答：`message/level/history/model/api_key/reasoning_effort` |
+| GET `/simulation/cases`、`/simulation/cases/{id}` | 题面及主题/难度筛选 |
+| POST `/simulation/answer` | `{case_id, choice, fact_choice, reason_choice, attempt_id}`，重试复用 UUID |
+| GET `/simulation/history`、`/simulation/attempts/{uuid}` | 最近复习主题及已存反馈 |
+| GET `/decision/stocks/search?keyword=...`、`/decision/stocks/{symbol}` | 名称/代码及日线资料；支持 `?refresh=true` |
+| GET `/decision/stocks/{symbol}/announcements` | 带日期的公司公告索引 |
+| GET `/decision/watchlist`，PUT/DELETE `/decision/watchlist/{symbol}` | 关注/查看历史，保存时传 `{name}` |
+| POST `/decision/analyze-report`、`/decision/analyze` | `{content, source, symbol?}` 文本解析、用户指标核对 |
+
+旧 `/decision/portfolio` 接口已标记弃用。SSE 事件包括 `sources`、`delta`、可选 `error` 及 `done`；内容均为 JSON，异常提示不返回凭据。
+
+## 项目结构
+
+```text
+main.py                       本地启动、检查、进程管理
+backend/app.py                路由、建表及资料就绪
+backend/models.py             知识、记录、案例、行情缓存模型
+backend/seed_knowledge.py      知识库哈希同步
+backend/services/             模型传输与共享词法检索
+backend/modules/assessment/   原题库及新增教学题
+backend/modules/learning/     知识、推荐、统一主题、视频
+backend/modules/chat/         有来源的问答及流式输出
+backend/modules/simulation/   案例、资料截止日期及评分
+backend/modules/decision/     研报、指标、行情、关注列表
+frontend/                     页面、匿名标识、定级与跳转
+scripts/audit_videos.py        视频公开元数据核查工具
+tests/                        临时数据库单元/API/UI 回归
+docs/                         来源、验收与演示步骤
+Dockerfile / compose.yaml     本地容器准备
+.github/workflows/checks.yml  回归及容器构建/健康检查
+PLAN.md / PHASE2.md            MVP 历史与二期进度
 ```
 
-> **版权说明**：知识库原始 PDF 存放在 `知识库书籍/`（**已被 `.gitignore` 忽略，不入库**），仅限内部/答辩演示使用。仓库里只提交已加工成 JSONL 的内容。
-
----
-
-## 六、用户定级系统
-
-首次访问没有等级时，前端弹出一个 `@st.dialog` 定级弹窗；后端是**无状态**的，只负责「抽一道题」和「判一道题」，自适应流程全部由前端驱动。
-
-- **题库**：直接从知识库 `knowledge_card` 的 `quiz` 字段解析出规范选择题（题干含 ≥3 个 A/B/C/D 选项、答案以字母开头），共 **82 道**，按难度分桶：L1(36) / L1.5(2) / L2(29) / L2.5(10) / L3(5)，进程内 `lru_cache` 缓存，重启即重载。
-- **自适应算法**：从 L2 起步，答对难度 +0.5、答错 −0.5；L3 连对 2 题触顶、L1 连错 2 题触底。至少答 5 题才允许提前终止，最多 8 题，避免少量题目过早定级。
-- **就近回退**：指定难度桶抽完时，后端按 ±0.5 / ±1.0 / ±1.5 档自动回退相邻难度；`exclude` 参数传本次已出过的题 id，避免重题。
-- **等级持久化**：结果同时写入 URL query param（`?ul=L2`，Python 端单一可信源，立即生效）和浏览器 `localStorage`（跨标签/重开浏览器保持），刷新或外链分享都不丢；「重新测试」会一并清除。
-- **消费方**：基础认知页显示当前等级，进阶视频页按等级默认预选视频。
-
-| 等级 | 名称 | 定位 |
-|------|------|------|
-| L1 | 零基础 | 预算、储蓄、复利等基础概念 |
-| L1.5 | 入门预备 | 可开始接触基金、债券等入门产品 |
-| L2 | 入门 | 系统学习资产配置与基金选择 |
-| L2.5 | 进阶预备 | 组合理论、估值、宏观政策 |
-| L3 | 进阶 | 衍生品、期权策略、货币政策传导 |
-
----
-
-## 七、常见问题排查
-
-| 现象 | 原因 | 解决 |
-|------|------|------|
-| 前端打不开 / 后端接口 500 或空响应 | **后端没起来**（8000 未监听） | 检查 `pkill -f "uvicorn backend.app"` 后，用 `uv run python main.py` 重启；确认 venv 已装 uvicorn |
-| `Expecting value: line 1 column 1` | 前端拿到空响应 → 后端进程 down 或旧进程占用端口 | 重启后端；见上 |
-| 模块1 `/recommend` 无内容 | 数据库没内容 | 重启后端，seed_knowledge 会按 hash 自动重灌知识库 |
-| Streamlit 起不来 | venv 缺 streamlit | `uv pip install streamlit` |
-| 智能对话不可用 | 未配置 DeepSeek key | 在 `.env` 填 `DEEPSEEK_API_KEY` |
-| 定级测试题目加载/提交失败 | 后端没起来或网络抖动 | 弹窗内点「重试」；仍失败则重启后端（题库从 JSONL 解析，无需建表） |
-| 想重置等级 / 换个起点 | 已记录的等级想重测 | 侧边栏「重新测试」会清掉 `?ul=` 与 localStorage 后重弹 |
-
-### 常用命令
+## 验证与容器
 
 ```bash
-# 启动
-uv run python main.py
-
-# 只看日志
-tail -f /tmp/finaca_main.log
-
-# 停止服务
-pkill -f "uvicorn backend.app"; pkill -f "streamlit run"
-
-# 单独起后端（调试）
-uv run uvicorn backend.app:app --port 8000 --reload
+uv run --no-sync python -m unittest discover -v
+uv run --no-sync python -m compileall -q backend frontend scripts main.py
 ```
 
----
+测试使用临时 SQLite 和模拟外部服务，覆盖用户隔离、重启持久化、作答幂等与快照、数据降级和页面操作。真实服务与人工验收要求见 [本地验收](docs/LOCAL_ACCEPTANCE.md)，演示流程见 [演示脚本](docs/DEMO.md)。
 
-## 八、Roadmap（规划中）
+装有 Docker 时可运行：
 
-- [ ] `/recommend` 升级：结合用户定级做按难度/主题的智能动态推荐（替代随机采样）
-- [ ] `/chat` 接入 RAG + DeepSeek 做深度指导（WebChat 概念，对应 `rag_chunk`）
-- [ ] 前端接上 3、4 模块已实现的接口
-- [ ] 模拟判断 / 决策辅助接入 AkShare / BaoStock 实时行情
-- [ ] 定级题库扩充：当前 L1.5/L3 题量偏少，补充规范选择题
+```bash
+docker compose config --quiet
+docker compose up --build -d --wait
+docker compose logs -f
+docker compose down
+```
+
+数据库卷 `welmate-data` 持久化 `/data/finaca.db`；宿主机端口绑定本机，`.env` 与本地数据库不进入镜像。本机没有 Docker，构建及运行待验收；CI 在用户 push 后触发。本轮不 push、不上线。

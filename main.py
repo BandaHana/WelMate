@@ -1,82 +1,97 @@
-"""
-WelMate 财伴 - 一键启动入口
-同时启动 FastAPI (后端) + Streamlit (前端)
-"""
-
+"""Launch WelMate's API and UI, with readiness and child-process cleanup."""
+import argparse
+import os
+from pathlib import Path
+import signal
+import socket
 import subprocess
 import sys
-import os
-import signal
-from pathlib import Path
-
+import time
+from urllib.request import urlopen
+from urllib.error import URLError
 
 BASE_DIR = Path(__file__).resolve().parent
 
 
-def _resolve_python() -> str:
-    """优先使用项目内 .venv 的解释器（已装齐 fastapi/uvicorn/streamlit 等）。
+def _resolve_python():
+    candidate = BASE_DIR / '.venv' / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+    return str(candidate) if candidate.exists() else sys.executable
 
-    避免：系统 python 只装了部分依赖，导致 uvicorn 或 streamlit 子进程起来即崩。
-    """
-    venv_python = BASE_DIR / ".venv" / "bin" / "python"
-    if venv_python.exists():
-        return str(venv_python)
-    return sys.executable
+
+def check_port(host, port):
+    with socket.socket() as sock:
+        try:
+            sock.bind((host, port))
+        except OSError as exc:
+            raise RuntimeError(f'端口 {host}:{port} 不可用：{exc}') from exc
 
 
 def main():
-    # Windows 控制台默认 GBK，无法输出中文，强制 UTF-8
-    os.environ.setdefault("PYTHONIOENCODING", "utf-8")  # 传递给子进程
-    for stream in (sys.stdout, sys.stderr):
-        if stream and hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8")
-
-    # 加载 .env
     from dotenv import load_dotenv
-    load_dotenv()
+    load_dotenv(BASE_DIR / '.env')
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--check', action='store_true', help='检查配置、依赖和端口后退出')
+    args = parser.parse_args()
+    python = _resolve_python()
+    api_host = os.getenv('API_HOST', '127.0.0.1')
+    api_port = int(os.getenv('API_PORT', '8000'))
+    ui_port = int(os.getenv('STREAMLIT_PORT', '8501'))
+    if not all(1 <= p <= 65535 for p in (api_port, ui_port)) or api_port == ui_port:
+        raise RuntimeError('前后端端口必须不同，且位于 1–65535')
+    subprocess.run([python, '-c', 'import fastapi, uvicorn, streamlit, sqlalchemy, openai, httpx, dotenv'], check=True)
+    check_port(api_host, api_port)
+    check_port('127.0.0.1', ui_port)
+    if args.check:
+        print('配置、依赖、端口检查通过')
+        return
+    env = {**os.environ, 'PYTHONIOENCODING': 'utf-8'}
+    env.setdefault('API_BASE_URL', f'http://127.0.0.1:{api_port}')
+    children = []
 
-    api_port = os.getenv("API_PORT", "8000")
-    streamlit_port = os.getenv("STREAMLIT_PORT", "8501")
-
-    print(f"启动 WelMate 财伴")
-    print(f"  后端 API:  http://localhost:{api_port}")
-    print(f"  前端页面:  http://localhost:{streamlit_port}")
-    print("=" * 40)
-
-    python_cmd = _resolve_python()
-
-    # 启动 FastAPI
-    fastapi_proc = subprocess.Popen(
-        [python_cmd, "-m", "uvicorn", "backend.app:app",
-         "--host", "0.0.0.0", "--port", api_port, "--reload"],
-        # 继承 stdio：main.py 不读取子进程输出，PIPE 会导致后台长跑时管道阻塞/挂起
-    )
-
-    # 启动 Streamlit
-    streamlit_proc = subprocess.Popen(
-        [python_cmd, "-m", "streamlit", "run", "frontend/app.py",
-         "--server.port", streamlit_port, "--server.headless", "true"],
-        # 同上，继承 stdio
-    )
-
-    def cleanup(*_):
-        for proc in (fastapi_proc, streamlit_proc):
+    def stop(*_):
+        for proc in children:
             if proc.poll() is None:
                 proc.terminate()
-        sys.exit(0)
+        for proc in children:
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill(); proc.wait()
 
-    signal.signal(signal.SIGINT, cleanup)
-    signal.signal(signal.SIGTERM, cleanup)
+    def handle_signal(*_):
+        raise KeyboardInterrupt
 
+    signal.signal(signal.SIGINT, handle_signal)
+    signal.signal(signal.SIGTERM, handle_signal)
     try:
-        fastapi_proc.wait()
+        command = [python, '-m', 'uvicorn', 'backend.app:app', '--host', api_host, '--port', str(api_port)]
+        if os.getenv('DEV_RELOAD', '').lower() in ('1', 'true'):
+            command.append('--reload')
+        children.append(subprocess.Popen(command, cwd=BASE_DIR, env=env))
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            if children[0].poll() is not None:
+                raise RuntimeError('后端启动失败，请查看日志')
+            try:
+                with urlopen(f'http://127.0.0.1:{api_port}/health', timeout=1) as response:
+                    if response.status == 200:
+                        break
+            except (URLError, TimeoutError):
+                time.sleep(.2)
+        else:
+            raise RuntimeError('后端健康检查超时')
+        children.append(subprocess.Popen([python, '-m', 'streamlit', 'run', 'frontend/app.py',
+                        '--server.port', str(ui_port), '--server.address', '127.0.0.1',
+                        '--server.headless', 'true'], cwd=BASE_DIR, env=env))
+        print(f'WelMate：http://127.0.0.1:{ui_port}  API：http://127.0.0.1:{api_port}/docs', flush=True)
+        while all(proc.poll() is None for proc in children):
+            time.sleep(.3)
+        raise RuntimeError('前端或后端退出，已停止所有子进程')
     except KeyboardInterrupt:
-        cleanup()
+        pass
     finally:
-        # 如果后端先退出，前端也不要继续孤跑
-        if streamlit_proc.poll() is None:
-            streamlit_proc.terminate()
+        stop()
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

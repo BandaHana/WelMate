@@ -6,13 +6,22 @@
 同时新增 B 站金融学习视频接口，用于进阶学习页替换演示数据。
 """
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends, Query
 from pydantic import BaseModel
 from typing import Optional, List
 import random
 
 from .knowledge import get_cards, render_card, render_qa, search
 from .data import filter_bilibili_videos, get_bilibili_video_by_bvid, get_bilibili_videos
+from .recommendation import select_cards
+from ...identity import learner_id
+from ...database import get_db
+from ...models import LearningProgress, KnowledgeCard, VideoProgress
+from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
+from typing import Literal
+
+Level = Literal["", "L1", "L1.5", "L2", "L2.5", "L3"]
 
 router = APIRouter()
 
@@ -33,6 +42,7 @@ class TopicResponse(BaseModel):
     quiz_answer: str = ""
     quiz_explanation: str = ""
     theory_source: str = ""
+    suggestions: List[str] = []
 
 
 class RecommendResponse(BaseModel):
@@ -51,6 +61,11 @@ class VideoResource(BaseModel):
     summary: str
     key_points: List[str]
     duration: str
+    learning_topics: List[str] = []
+    checked_at: str | None = None
+    published_at: str | None = None
+    audit_status: str = 'pending'
+    audit_note: str = ''
 
 
 class VideoListResponse(BaseModel):
@@ -62,17 +77,18 @@ class VideoListResponse(BaseModel):
 # ── API ──
 
 @router.get("/recommend", response_model=RecommendResponse)
-def recommend_topics(count: int = 3, theme: str = ""):
+def recommend_topics(count: int = Query(3, ge=0, le=30), theme: str = "", level: Level = "",
+                     exclude: str = "", learner: str = Depends(learner_id), db: Session = Depends(get_db)):
     """返回 N 个推荐学习话题（从知识卡片库采样，可按主题筛选）"""
-    count = max(0, count)
     cards = get_cards()
-    if theme:
-        cards = [c for c in cards if c.get("module_theme") == theme]
-    selected = random.sample(cards, min(count, len(cards)))
+    learned = [r.card_id for r in db.query(LearningProgress).filter_by(learner_id=learner).all()]
+    from ..simulation.service import statistics
+    weak = [r['theme'] for r in statistics(db,learner)['review_topics']]
+    selected = select_cards(cards, count, level, theme, exclude.split(','), learned, weak)
     topics = [TopicResponse(**render_card(c)) for c in selected]
 
     # 兜底：知识库为空(文件缺失/全坏)时也给出可读提示，而非空列表
-    if not topics:
+    if not cards:
         topics = [TopicResponse(
             id="",
             title="知识库暂不可用",
@@ -80,6 +96,39 @@ def recommend_topics(count: int = 3, theme: str = ""):
             content="请确认 all_knowledge_base.jsonl 已就位后重启后端。",
         )]
     return RecommendResponse(topics=topics)
+
+
+@router.get("/themes")
+def themes():
+    from .knowledge import get_theme_options
+    from .topics import TOPICS
+    return {"themes": sorted(set(get_theme_options()) | set(TOPICS))}
+
+
+@router.get('/related')
+def related(theme: str, level: Level = ''):
+    return {'cards': [render_card(c) for c in select_cards(get_cards(),6,level,theme)]}
+
+
+@router.get("/progress")
+def progress(learner: str = Depends(learner_id), db: Session = Depends(get_db)):
+    rows = db.query(LearningProgress).filter_by(learner_id=learner).order_by(LearningProgress.learned_at.desc()).all()
+    return {"total": len(rows), "records": [{"card_id": r.card_id, "learned_at": r.learned_at} for r in rows]}
+
+
+@router.put("/progress/{card_id}")
+def mark_learned(card_id: str, learner: str = Depends(learner_id), db: Session = Depends(get_db)):
+    if db.get(KnowledgeCard, card_id) is None:
+        raise HTTPException(404, "知识卡片不存在")
+    if db.get(LearningProgress, (learner, card_id)) is None:
+        db.add(LearningProgress(learner_id=learner, card_id=card_id))
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            if db.get(LearningProgress, (learner, card_id)) is None:
+                raise
+    return {"card_id": card_id, "learned": True}
 
 
 @router.post("/chat", response_model=TopicResponse)
@@ -93,7 +142,14 @@ def chat_learn(req: ChatRequest):
         title="未找到相关结果",
         summary=f"关于「{req.message}」暂无收录内容，建议换个关键词试试",
         content="知识库持续更新中……",
+        suggestions=['复利','分散投资','基金','风险与收益'],
     )
+
+
+@router.get('/search')
+def search_knowledge(keyword: str):
+    results=search(keyword)[:10]
+    return {'results':results,'suggestions':[] if results else ['复利','分散投资','基金','风险与收益']}
 
 
 @router.get("/videos", response_model=VideoListResponse)
@@ -125,6 +181,38 @@ def recommend_learning_videos(
         videos=[VideoResource(**v) for v in selected],
         total=len(selected),
     )
+
+
+class VideoState(BaseModel):
+    completed: bool | None = None
+    favorite: bool | None = None
+    later: bool | None = None
+
+
+@router.get('/videos/progress')
+def video_progress(learner: str = Depends(learner_id), db: Session = Depends(get_db)):
+    rows=db.query(VideoProgress).filter_by(learner_id=learner).all()
+    return {'records':[dict(bvid=r.bvid,completed=r.completed,favorite=r.favorite,later=r.later,updated_at=r.updated_at) for r in rows]}
+
+
+@router.put('/videos/{bvid}/progress')
+def save_video_progress(bvid: str, req: VideoState, learner: str = Depends(learner_id), db: Session = Depends(get_db)):
+    if get_bilibili_video_by_bvid(bvid) is None:
+        raise HTTPException(404,'视频不存在或已退出目录')
+    changes=req.model_dump(exclude_none=True)
+    row=db.get(VideoProgress,(learner,bvid))
+    if row is None:
+        row=VideoProgress(learner_id=learner,bvid=bvid);db.add(row)
+    for field,value in changes.items():setattr(row,field,value)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        row=db.get(VideoProgress,(learner,bvid))
+        if row is None:raise
+        for field,value in changes.items():setattr(row,field,value)
+        db.commit()
+    return dict(bvid=row.bvid,completed=row.completed,favorite=row.favorite,later=row.later)
 
 
 @router.get("/videos/{bvid}", response_model=VideoResource)

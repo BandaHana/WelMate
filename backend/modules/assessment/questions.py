@@ -69,6 +69,8 @@ def load_questions() -> list[dict]:
             if parsed is not None:
                 questions.append(parsed)
 
+    from .supplemental import questions as extra_questions
+    questions.extend(extra_questions())
     return questions
 
 
@@ -149,7 +151,7 @@ def _candidate_order(difficulty: str) -> list[str]:
         return list(LEVEL_ORDER)
     idx = LEVEL_INDEX[difficulty]
     order = [LEVEL_ORDER[idx]]
-    for delta in (1, -1, 2, -2, 3, -3):
+    for delta in (d for n in range(1, len(LEVEL_ORDER)) for d in (n, -n)):
         j = idx + delta
         if 0 <= j < len(LEVEL_ORDER):
             order.append(LEVEL_ORDER[j])

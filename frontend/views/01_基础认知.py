@@ -4,15 +4,17 @@ import sys
 from pathlib import Path
 
 import streamlit as st
-import httpx
+from frontend import api_client as httpx
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from components import LEVEL_META, get_user_level  # noqa: E402
 
-LEARNING_API = "http://localhost:8000/api/v1/learning"
-CHAT_API = "http://localhost:8000/api/v1/chat"
-AI_MODEL = "deepseek-v4-flash"
-REASONING_LEVELS = {"低": "low", "中": "medium", "高": "high"}
+from frontend.config import api_url
+LEARNING_API = api_url("learning")
+CHAT_API = api_url("chat")
+import os
+AI_MODEL = os.getenv("DEFAULT_MODEL", "deepseek-flash")
+REASONING_LEVELS = {"低": "low", "高": "high", "最高": "max"}
 
 _user_level = get_user_level()
 
@@ -38,7 +40,7 @@ with top_left:
 
 with top_right:
     st.subheader("AI 智能问答")
-    st.caption("DeepSeek v4 flash · 支持选择推理程度")
+    st.caption(f"{AI_MODEL} · 知识库增强问答")
 
     # ── AI 对话状态 ──
     if "ai_enabled" not in st.session_state:
@@ -65,9 +67,11 @@ with top_right:
             with st.expander("AI 对话记录", key="ai_expander", on_change="rerun"):
                 # 内置滑动窗口：对话在固定高度内滚动，页面不会被撑高
                 with st.container(height=360, border=True):
-                    for role, content in st.session_state.ai_chat_history:
+                    for idx, (role, content) in enumerate(st.session_state.ai_chat_history):
                         with st.chat_message(role):
                             st.markdown(content)
+                            for number, source in enumerate(st.session_state.get("ai_sources", {}).get(idx, []), 1):
+                                st.caption(f"[{number}] {source['id']} · {source['title']} · {source['source']}")
 
         # ── API Key + 推理程度 + 问题输入 ──
         with st.form("ai_question_form", border=False):
@@ -105,23 +109,20 @@ with top_right:
             payload = {
                 "message": ai_question.strip(),
                 "model": AI_MODEL,
-                "reasoning_effort": REASONING_LEVELS.get(reasoning_label, "medium"),
+                "reasoning_effort": REASONING_LEVELS.get(reasoning_label, "high"),
+                "level": _user_level or "",
+                "history": [{"role":role, "content":content[:8000]} for role,content in st.session_state.ai_chat_history[-12:]],
             }
             if api_key.strip():
                 payload["api_key"] = api_key.strip()
 
             st.session_state.ai_chat_history.append(("user", ai_question.strip()))
-            with st.spinner("DeepSeek 思考中……"):
-                try:
-                    resp = httpx.post(
-                        f"{CHAT_API}/advice",
-                        json=payload,
-                        timeout=120,
-                    )
-                    resp.raise_for_status()
-                    reply = resp.json()["reply"]
-                except Exception as e:
-                    reply = f"暂时无法连接 AI 服务：{e}"
+            sources = []
+            try:
+                reply = st.write_stream(httpx.stream_chat(f"{CHAT_API}/advice/stream", payload, sources))
+            except Exception:
+                reply = "AI 问答暂不可用，请检查连接或稍后重试。"
+            st.session_state.setdefault("ai_sources", {})[len(st.session_state.ai_chat_history)] = sources
             st.session_state.ai_chat_history.append(("assistant", reply))
             st.session_state.ai_q_key += 1  # 清空输入条，等待下一次提问
             st.rerun()
@@ -137,10 +138,38 @@ if "chat_history" not in st.session_state:
 # ── 获取推荐选项（存 session_state，只有点「换一批」才刷新） ──
 def _fetch_recommend():
     try:
-        resp = httpx.get(f"{LEARNING_API}/recommend?count=3", timeout=5)
-        return resp.json()["topics"]
+        resp = httpx.get(f"{LEARNING_API}/recommend", params={"count":3, "level":_user_level or "", "theme":st.session_state.get("learning_theme", "全部").replace("全部", ""), "exclude":",".join(st.session_state.get("shown_topic_ids", []))}, timeout=5)
+        resp.raise_for_status()
+        topics = resp.json()["topics"]
+        st.session_state.shown_topic_ids = (st.session_state.get("shown_topic_ids", []) + [t["id"] for t in topics])[-100:]
+        return topics
     except Exception:
         return []
+
+try:
+    themes = httpx.get(f"{LEARNING_API}/themes", timeout=5).json()["themes"]
+except Exception:
+    themes = []
+_review = st.session_state.pop('review_theme', None)
+if _review in themes:
+    st.session_state.learning_theme = _review
+st.selectbox("学习主题", ["全部"] + themes, key="learning_theme")
+st.caption('优先推荐未学、近期未展示且适合当前等级的内容；近期案例薄弱主题优先。')
+if _review:
+    try:
+        related = httpx.get(f'{LEARNING_API}/related',params={'theme':_review,'level':_user_level or ''},timeout=5)
+        related.raise_for_status()
+        cards = related.json()['cards']
+        if cards:
+            st.session_state.chat_history = [('assistant', cards[0])]
+            _reset_quiz_visibility()
+    except Exception:
+        st.warning('相关知识暂时无法加载，可用主题筛选或关键词继续学习。')
+_signature = (_user_level, st.session_state.learning_theme)
+if st.session_state.get("recommend_signature") != _signature:
+    st.session_state.recommend_topics = []
+    st.session_state.shown_topic_ids = []
+    st.session_state.recommend_signature = _signature
 
 if "recommend_topics" not in st.session_state or not st.session_state.recommend_topics:
     with st.spinner("正在为你推荐学习话题……"):
@@ -196,6 +225,8 @@ for i, topic in enumerate(recommend_topics):
                 st.session_state.chat_history.append((
                     "assistant",
                     {
+                        "id": data.get("id", ""),
+                        "difficulty": data.get("difficulty", ""),
                         "title": data.get("title", ""),
                         "content": data.get("content", ""),
                         "quiz_question": data.get("quiz_question", ""),
@@ -224,18 +255,20 @@ if send and user_input.strip():
     st.session_state.chat_history = [("user", user_input.strip())]
     with st.spinner("正在查询知识库……"):
         try:
-            resp = httpx.post(
-                f"{LEARNING_API}/chat",
-                json={"message": user_input.strip()},
-                timeout=10,
-            )
-            data = resp.json()
+            resp = httpx.get(f'{LEARNING_API}/search',params={'keyword':user_input.strip()},timeout=10)
+            resp.raise_for_status()
+            search_data=resp.json()
+            st.session_state.kb_results=search_data['results']
+            st.session_state.kb_suggestions=search_data['suggestions']
+            data = search_data['results'][0] if search_data['results'] else {'title':'未找到可靠匹配','content':'可尝试下方建议知识点。'}
         except Exception as e:
             data = {"title": "请求失败", "content": f"无法连接后端服务：{e}"}
     st.session_state.chat_history.append((
         "assistant",
         {
-            "title": data.get("title", ""),
+            "id": data.get("id", ""),
+                        "difficulty": data.get("difficulty", ""),
+                        "title": data.get("title", ""),
             "content": data.get("content", ""),
             "quiz_question": data.get("quiz_question", ""),
             "quiz_answer": data.get("quiz_answer", ""),
@@ -244,6 +277,18 @@ if send and user_input.strip():
         },
     ))
     st.rerun()
+
+for suggestion in st.session_state.get('kb_suggestions',[]):
+    if st.button('学习：'+suggestion,key='suggest_'+suggestion):
+        result=httpx.post(f'{LEARNING_API}/chat',json={'message':suggestion},timeout=10)
+        if result.is_success:
+            st.session_state.chat_history=[('assistant',result.json())]
+            st.session_state.kb_suggestions=[];st.rerun()
+results=st.session_state.get('kb_results',[])
+if len(results)>1:
+    selected=st.selectbox('其他相关知识',results,format_func=lambda r:r['title'])
+    if st.button('阅读选中的知识'):
+        st.session_state.chat_history=[('assistant',selected)];_reset_quiz_visibility();st.rerun()
 
 # ── 学习记录展示 ──
 for i, (role, payload) in enumerate(st.session_state.chat_history):
@@ -282,9 +327,33 @@ for i, (role, payload) in enumerate(st.session_state.chat_history):
                 if quiz_explanation:
                     st.markdown(f"**解析：** {quiz_explanation}")
 
+        if payload.get("difficulty") and payload.get("id") and st.button("标记已学", key=f"learned_{i}"):
+            try:
+                result = httpx.put(f"{LEARNING_API}/progress/{payload['id']}", timeout=5)
+                result.raise_for_status()
+                st.success("已记录学习进度")
+            except Exception:
+                st.error("学习记录保存失败，请重试")
+
         if theory_source:
             st.caption(f"理论出处：{theory_source}")
+        from backend.modules.learning.topics import topic_tags
+        from frontend.pathways import topic_links
+        if payload.get('id'):
+            for tag in topic_tags(title)[:2]:
+                st.caption('继续学习：'+tag)
+                topic_links(tag,f'knowledge_{i}_{tag}')
 
 # ── 底部知识来源声明 ──
 st.divider()
 st.caption("知识来源：《个人理财》、《货币经济学》、《西方经济学》等经典教材")
+
+with st.expander("我的学习记录"):
+    try:
+        progress = httpx.get(f"{LEARNING_API}/progress", timeout=5)
+        progress.raise_for_status()
+        st.write(f"已学习 {progress.json()['total']} 个知识点")
+        for record in progress.json()['records'][:20]:
+            st.caption(f"{record['card_id']} · {record['learned_at']}")
+    except Exception:
+        st.caption("暂时无法加载学习记录")

@@ -76,3 +76,88 @@ class BLayerInsight(Base):
     quote = Column(Text)
     supplement_to = Column(JSON)
     raw_json = Column(JSON)
+
+from sqlalchemy import DateTime, Integer, Float
+from datetime import datetime, timezone
+
+
+def utc_now():
+    return datetime.now(timezone.utc)
+
+
+class LearningProgress(Base):
+    __tablename__ = 'learning_progress'
+    learner_id = Column(String, primary_key=True)
+    card_id = Column(String, primary_key=True)
+    learned_at = Column(DateTime(timezone=True), default=utc_now)
+
+
+class SimulationAttempt(Base):
+    __tablename__ = 'simulation_attempt'
+    id = Column(String, primary_key=True)
+    learner_id = Column(String, index=True, nullable=False)
+    case_id = Column(Integer, nullable=False)
+    choice = Column(String, nullable=False)
+    correct = Column(Boolean, nullable=False)
+    score = Column(Integer, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
+
+
+class SimulatedPosition(Base):
+    __tablename__ = 'simulated_position'
+    learner_id = Column(String, primary_key=True)
+    symbol = Column(String, primary_key=True)
+    name = Column(String, nullable=False)
+    shares = Column(Integer, nullable=False)
+    entry_price = Column(Float, nullable=False)
+    source = Column(String, nullable=False)
+    as_of = Column(String, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
+
+
+class SimulationCase(Base):
+    __tablename__ = 'simulation_case'
+    id = Column(Integer, primary_key=True)
+    content = Column(JSON, nullable=False)
+
+
+class SimulationFeedback(Base):
+    """Immutable feedback snapshot; old attempts are kept intact."""
+    __tablename__ = 'simulation_feedback'
+    attempt_id = Column(String, primary_key=True)
+    content = Column(JSON, nullable=False)
+
+
+class MarketCache(Base):
+    __tablename__ = 'market_cache'
+    key = Column(String, primary_key=True)
+    content = Column(JSON, nullable=False)
+    fetched_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class WatchItem(Base):
+    __tablename__ = 'watch_item'
+    learner_id = Column(String, primary_key=True)
+    symbol = Column(String, primary_key=True)
+    name = Column(String, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
+
+
+class StockView(Base):
+    __tablename__ = 'stock_view'
+    id = Column(String, primary_key=True)
+    learner_id = Column(String, index=True, nullable=False)
+    symbol = Column(String, nullable=False)
+    source = Column(String, nullable=False)
+    as_of = Column(String)
+    viewed_at = Column(DateTime(timezone=True), default=utc_now)
+
+
+class VideoProgress(Base):
+    __tablename__ = 'video_progress'
+    learner_id = Column(String, primary_key=True)
+    bvid = Column(String, primary_key=True)
+    completed = Column(Boolean, default=False, nullable=False)
+    favorite = Column(Boolean, default=False, nullable=False)
+    later = Column(Boolean, default=False, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)

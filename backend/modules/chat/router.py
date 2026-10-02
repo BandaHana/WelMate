@@ -1,60 +1,75 @@
-"""智能对话模块 - 基于 DeepSeek 大模型的理财问答 API"""
-
+"""Grounded chat with bounded context and SSE sources/delta/error/done events."""
+import json
+from typing import Literal
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
-from typing import Optional
-
-from backend.config import DEFAULT_MODEL
-from backend.services.llm import get_financial_advice, get_financial_advice_stream
+from pydantic import BaseModel, Field
+from backend.config import DEFAULT_MODEL, DEFAULT_REASONING_EFFORT
+from backend.services import llm
+from backend.services.retrieval import retrieve, build_messages, fallback
 
 router = APIRouter()
 
 
-# ── 请求/响应模型 ──
+class Message(BaseModel):
+    role: Literal['user','assistant']
+    content: str = Field(min_length=1,max_length=8000)
+
 
 class ChatRequest(BaseModel):
-    message: str
-    model: Optional[str] = None          # 可选：指定模型名
-    api_key: Optional[str] = None        # 可选：用户本次填写的 DeepSeek API Key
-    reasoning_effort: Optional[str] = None  # 可选：low / medium / high
+    message: str = Field(min_length=1,max_length=8000)
+    model: str | None = Field(default=None,max_length=100)
+    api_key: str | None = Field(default=None,max_length=256)
+    reasoning_effort: Literal['low','medium','high','max'] | None = None
+    level: Literal['','L1','L1.5','L2','L2.5','L3'] = ''
+    history: list[Message] = Field(default_factory=list,max_length=12)
 
 
-class ChatResponse(BaseModel):
-    reply: str
-    model: str
+def prepare(req):
+    history = [m.model_dump() for m in req.history]
+    documents = retrieve(req.message, history)
+    sources = [{k:d[k] for k in ('id','title','source','kind')} for d in documents]
+    messages = build_messages(req.message, history, documents, req.level)
+    kwargs = dict(model=req.model or DEFAULT_MODEL,api_key=req.api_key,reasoning_effort=req.reasoning_effort or DEFAULT_REASONING_EFFORT)
+    return documents,sources,messages,kwargs
 
 
-# ── API ──
+@router.post('/advice')
+def advice(req: ChatRequest):
+    documents,sources,messages,kwargs = prepare(req)
+    grounded = bool(documents)
+    degraded = False
+    if not grounded:
+        reply = fallback(documents)
+    else:
+        try:
+            reply = llm.complete(messages,**kwargs)
+        except llm.ModelUnavailable:
+            reply = fallback(documents); degraded = True
+    return dict(reply=reply,model=kwargs['model'],sources=sources,degraded=degraded,grounded=grounded)
 
-@router.post("/advice", response_model=ChatResponse)
-def chat_advice(req: ChatRequest):
-    """非流式理财问答：发送问题 → 返回完整回答"""
-    model = req.model or DEFAULT_MODEL
-    reply = get_financial_advice(
-        req.message,
-        model=model,
-        api_key=req.api_key,
-        reasoning_effort=req.reasoning_effort,
-    )
-    return ChatResponse(reply=reply, model=model)
+
+def event(kind, data):
+    return f'event: {kind}\ndata: {json.dumps(data,ensure_ascii=False)}\n\n'
 
 
-@router.post("/advice/stream")
-def chat_advice_stream(req: ChatRequest):
-    """流式理财问答：发送问题 → SSE 流式返回回答"""
-    model = req.model or DEFAULT_MODEL
-    return StreamingResponse(
-        get_financial_advice_stream(
-            req.message,
-            model=model,
-            api_key=req.api_key,
-            reasoning_effort=req.reasoning_effort,
-        ),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-            "X-Accel-Buffering": "no",
-        },
-    )
+@router.post('/advice/stream')
+def advice_stream(req: ChatRequest):
+    documents,sources,messages,kwargs = prepare(req)
+    def generate():
+        yield event('sources',sources)
+        if not documents:
+            yield event('delta',fallback(documents))
+        else:
+            try:
+                received = False
+                for delta in llm.stream_completion(messages,**kwargs):
+                    received = True
+                    yield event('delta',delta)
+                if not received:
+                    raise llm.ModelUnavailable()
+            except llm.ModelUnavailable:
+                yield event('error','AI 服务暂不可用，以下为知识库内容。')
+                yield event('delta','\n\n'+fallback(documents))
+        yield event('done',{})
+    return StreamingResponse(generate(),media_type='text/event-stream',headers={'Cache-Control':'no-cache','X-Accel-Buffering':'no'})

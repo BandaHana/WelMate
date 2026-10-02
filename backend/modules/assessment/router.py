@@ -7,6 +7,7 @@
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
+from typing import Literal
 
 from .questions import get_question, get_question_by_id
 
@@ -37,7 +38,7 @@ class GradeResponse(BaseModel):
 
 
 @router.get("/question", response_model=QuestionOut)
-def fetch_question(difficulty: str = "L2", exclude: str = ""):
+def fetch_question(difficulty: Literal["L1", "L1.5", "L2", "L2.5", "L3"] = "L2", exclude: str = ""):
     """按难度抽一道选择题。
 
     ``exclude`` 是逗号分隔的、本次测试已出过的题 id，用于避免重题；
