@@ -1,15 +1,17 @@
 # WelMate 财伴
 
-成长陪伴式个人理财学习助手。本轮交付为本地 MVP：FastAPI + Streamlit + SQLite，四个功能页面均已接入。
+本地理财学习助手，使用 FastAPI、Streamlit 和 SQLite。二期核心软件功能已按优先级补齐；真实外部接口、全量资料审校及真人试用仍待验收，详见 [二期记录](PHASE2.md)。
 
 | 功能 | 当前能力 |
 |---|---|
-| 用户定级 | 82 道选择题；自适应难度；至少 5 题、最多 8 题；实际抽题难度参与评分 |
-| 基础认知 | 710 条知识库入库；按等级/主题推荐；已学与已展示内容降权；保存学习记录 |
-| 进阶学习 | 51 个 B 站视频，按等级/主题/关键词筛选 |
-| AI 问答 | 中文/英文关键词检索增强；最近 12 条上下文；来源展示；SSE 流式；模型失败展示知识库内容 |
-| 模拟判断 | 3 个风险练习；作答后显示答案；幂等计分；持久化个人历史 |
-| 决策辅助 | 研报文本提取及原文依据；录入/JSON 导入指标核对；模拟持仓保存、查看、移除 |
+| 用户定级 | 102 道题，5–8 题自适应测评；L1.5 为 12 题、L3 为 15 题 |
+| 基础认知 | 710 条知识记录；分级/主题推荐、已学记录、最近案例薄弱主题优先；同义词检索及未命中学习入口 |
+| AI 问答 | 本地检索增强、来源展示、最近 12 条上下文及 SSE；模型失败时展示知识库依据 |
+| 进阶学习 | 51 条视频索引；主题/等级筛选，完成、收藏、稍后再学；视频资料核验待完成 |
+| 模拟判断 | 10 个历史资料案例 + 1 个算术教学情境；判断/事实/依据三项评分，历史快照、最近十次复习入口 |
+| 决策辅助 | Tushare 有日期的 A 股日线/指标/公告查询，本地缓存和关注记录；研报原文数字定位及手工指标核对 |
+
+知识、视频和案例共用八类学习主题，页面可相互跳转。正式流程使用关注列表；旧版模拟持仓仅保留兼容接口和数据。
 
 ## 快速启动
 
@@ -20,118 +22,100 @@ uv run python main.py --check
 uv run python main.py
 ```
 
-默认前端：http://127.0.0.1:8501；API 文档：http://127.0.0.1:8000/docs；健康检查：http://127.0.0.1:8000/health。
+前端：http://127.0.0.1:8501；API 文档：http://127.0.0.1:8000/docs；健康检查：http://127.0.0.1:8000/health。
 
-启动入口先检查配置、依赖和端口，等待后端就绪后启动前端；任一进程退出会清理另一个进程。Ctrl+C 停止。`DEV_RELOAD=true` 可开启后端开发热重载，修改后端代码后默认需重启服务。
+启动入口检查配置、依赖和端口，等待后端就绪后启动前端；任一进程退出会清理另一个进程。Ctrl+C 停止。默认后端修改后需重启，`DEV_RELOAD=true` 可开启开发重载。
 
-`.env.example` 包含端口、模型和数据库设置。前端统一使用 `API_BASE_URL`；未配置时根据 `API_PORT` 连接本机后端。数据库默认位于项目根目录 `finaca.db`，不受启动工作目录影响。
+`.env.example` 包含端口、模型和数据库设置。前端使用 `API_BASE_URL`，未配置时按 `API_PORT` 连接本机。SQLite 默认位于项目根目录 `finaca.db`。
 
-AI Key 可在 `.env` 配置 `DEEPSEEK_API_KEY`，或在页面本次输入。Key 不写入数据库。缺少 Key 时仍可学习、练习、解析研报及核对指标。
+可选外部服务配置：
 
-默认模型 `deepseek-flash`，推理参数依据 [DeepSeek 官方接口说明](https://api-docs.deepseek.com/)及[思考模式说明](https://api-docs.deepseek.com/guides/thinking_mode/)配置，可用环境变量覆盖。
+- `DEEPSEEK_API_KEY`：增强问答，也可在页面输入，仅用于本次会话。默认模型 `deepseek-flash`；参数见 [DeepSeek 官方说明](https://api-docs.deepseek.com/)及[思考模式说明](https://api-docs.deepseek.com/guides/thinking_mode/)。真实模型调用尚未验收。
+- `TUSHARE_TOKEN`：在本地 `.env` 填写已有 Token，并确认对应接口权限。日线、估值、公告等可能有不同权限，详见 [数据来源](docs/DATA_SOURCES.md)。真实成功调用尚未验收。
+
+缺少 Key/Token 时，定级、知识、案例、视频索引、研报文本解析、手工指标核对和关注列表仍可使用。视频播放和外部数据查询需要联网。
+
+## 数据及持久化
+
+知识源 `backend/modules/learning/knowledge_base/all_knowledge_base.jsonl` 含 289 张卡片、205 对问答、167 个 RAG 切块及 49 条通俗话术。启动按源文件哈希同步知识表；个人学习、视频状态、关注、案例作答和反馈快照保留。原始书籍 PDF 不提交仓库。本轮校正五张卡片的部分内容，全库内容审校尚未完成。
+
+定级保存在浏览器及 `?ul=` 参数。浏览器生成持久化 UUID，API 通过 `X-Learner-Id` 隔离本地记录。清除站点数据会生成新标识，旧记录仍在数据库中；复制 URL 只携带等级。这是本地匿名学习机制，不是账号鉴权。默认服务仅监听本机。
+
+新增表由启动自动建表创建；旧数据不删除，通用 schema 迁移框架尚未引入。备份时停止服务并复制 SQLite 文件。公开 SaaS 的登录、授权、HTTPS 和部署属于后续范围。
+
+## 数据展示边界
+
+股票页展示**所标交易日期的未复权日线收盘资料**，不表示盘中实时价格。只在用户主动查询/刷新时访问服务商；行情缓存十五分钟，强制刷新也至少间隔一分钟。停牌、休市、字段权限不足、限流或断网时，显示明确提示；如存在不超过三十天的缓存，标明旧缓存及数据日期。没有可核验价格时不编造数字，也不生成价格分析。
+
+关注列表保存标的和查看记录，不计算持仓收益。公司公告来自可选的公告索引接口，保留标题、披露日期和原文链接；权限不足时说明原因。没有接入通用新闻聚合或实时交易。
+
+研报支持粘贴文本或上传 UTF-8 `.txt/.md`，20–50000 字。本地提取句子和最多 100 个数字、单位、字符位置及上下文；不推断财务口径，不验证报告真伪。PDF/OCR 和大模型深度研报分析未实现。指标录入/JSON 导入须提供来源与日期；缺失字段明确显示。
+
+案例题面只提供判断时点资料，提交三项选择后才显示后续信息。按规则评分 4/3/3，总分 10；题面选择考查风险和条件，不按事后涨跌给交易决策定对错。每次提交保存当时题干、所选内容、参考选项、来源及反馈快照，历史回看可对照复盘；资料修订不改变过去的反馈。旧版记录未保存的选项文字不会补猜。案例官方来源日期已核对，团队交叉审校待完成。
+
+视频标题/作者/时长/摘要主要来自原索引。`scripts/audit_videos.py` 可核查公开元数据；当前平台接口无法访问，51 条均未完成核验，页面会显示状态。元数据匹配也不能替代人工观看与主题/摘要审校。
+
+## 主要接口
+
+均以 `/api/v1` 开头；个人记录接口需要 `X-Learner-Id`。
+
+| 方法/路径 | 说明 |
+|---|---|
+| GET `/assessment/question?difficulty=L2&exclude=...`，POST `/assessment/grade` | 隐藏答案的抽题、`{id, answer}` 判分 |
+| GET `/learning/recommend`、`/learning/themes`、`/learning/related` | 分级、主题及相关知识推荐 |
+| GET `/learning/search?keyword=...`，POST `/learning/chat` | 多结果及建议、单条知识查询 |
+| GET `/learning/progress`，PUT `/learning/progress/{card_id}` | 知识学习记录 |
+| GET `/learning/videos`、`/learning/videos/progress` | 视频索引及个人状态 |
+| PUT `/learning/videos/{bvid}/progress` | 可独立更新 `{completed?, favorite?, later?}` |
+| POST `/chat/advice`、`/chat/advice/stream` | 问答：`message/level/history/model/api_key/reasoning_effort` |
+| GET `/simulation/cases`、`/simulation/cases/{id}` | 题面及主题/难度筛选 |
+| POST `/simulation/answer` | `{case_id, choice, fact_choice, reason_choice, attempt_id}`，重试复用 UUID |
+| GET `/simulation/history`、`/simulation/attempts/{uuid}` | 最近复习主题及已存反馈 |
+| GET `/decision/stocks/search?keyword=...`、`/decision/stocks/{symbol}` | 名称/代码及日线资料；支持 `?refresh=true` |
+| GET `/decision/stocks/{symbol}/announcements` | 带日期的公司公告索引 |
+| GET `/decision/watchlist`，PUT/DELETE `/decision/watchlist/{symbol}` | 关注/查看历史，保存时传 `{name}` |
+| POST `/decision/analyze-report`、`/decision/analyze` | `{content, source, symbol?}` 文本解析、用户指标核对 |
+
+旧 `/decision/portfolio` 接口已标记弃用。SSE 事件包括 `sources`、`delta`、可选 `error` 及 `done`；内容均为 JSON，异常提示不返回凭据。
 
 ## 项目结构
 
 ```text
-main.py                        一键启动与进程管理
-backend/
-  app.py                       路由、启动建表、知识库就绪检查
-  config.py / database.py       后端配置及数据库连接
-  identity.py / models.py       匿名学习标识及知识/进度/练习/持仓模型
-  seed_knowledge.py             JSONL 哈希同步，只替换知识库表
-  services/
-    llm.py                     模型传输与错误处理
-    retrieval.py               本地知识检索、来源及上下文
-  modules/
-    assessment/                抽题和判分
-    learning/                  推荐、关键词学习、视频、学习记录
-    chat/                      知识库增强问答及 SSE
-    simulation/                风险练习与历史
-    decision/                  原文提取、指标核对、模拟持仓
-    advanced/                  已弃用的演示博文接口，保留兼容
-frontend/
-  app.py                       页面注册和定级编排
-  config.py / api_client.py    统一连接和浏览器标识
-  assessment.py               独立于 UI 的定级状态转换
-  browser_state/              localStorage 桥接组件
-  components.py / views/       公共组件与四个页面
-tests/                         单元、API 和 Streamlit 交互检查
-Dockerfile / compose.yaml      本地容器运行准备
-.github/workflows/checks.yml   回归检查及容器构建/健康检查
-PLAN.md                        阶段完成与验证记录
+main.py                       本地启动、检查、进程管理
+backend/app.py                路由、建表及资料就绪
+backend/models.py             知识、记录、案例、行情缓存模型
+backend/seed_knowledge.py      知识库哈希同步
+backend/services/             模型传输与共享词法检索
+backend/modules/assessment/   原题库及新增教学题
+backend/modules/learning/     知识、推荐、统一主题、视频
+backend/modules/chat/         有来源的问答及流式输出
+backend/modules/simulation/   案例、资料截止日期及评分
+backend/modules/decision/     研报、指标、行情、关注列表
+frontend/                     页面、匿名标识、定级与跳转
+scripts/audit_videos.py        视频公开元数据核查工具
+tests/                        临时数据库单元/API/UI 回归
+docs/                         来源、验收与演示步骤
+Dockerfile / compose.yaml     本地容器准备
+.github/workflows/checks.yml  回归及容器构建/健康检查
+PLAN.md / PHASE2.md            MVP 历史与二期进度
 ```
-
-## 数据与身份
-
-知识库源：`backend/modules/learning/knowledge_base/all_knowledge_base.jsonl`，包含知识卡片 289、问答对 205、RAG 切块 167、通俗话术 49 条。源文件变化后重启会同步知识表，学习记录、练习和持仓表保留。知识库原始书籍 PDF 不提交仓库。
-
-定级结果保存在浏览器和 `?ul=` 参数中。匿名学习标识由浏览器生成并持久化，API 使用 `X-Learner-Id` UUID 请求头隔离记录。清除浏览器站点数据会生成新标识，原记录仍在数据库中，但新标识无法访问。复制 URL 只带等级，不带学习标识。
-
-这套标识适用于本地演示，不是账号鉴权；所有服务默认只对本机开放。公开上线前需要账号登录、授权校验、HTTPS、请求限制及数据库迁移管理。目前新增表由启动建表创建，尚未引入通用 schema 迁移框架。
-
-## 主要接口
-
-| 方法/路径（均以 `/api/v1` 开头） | 说明 |
-|---|---|
-| GET `/assessment/question?difficulty=L2&exclude=...` | 隐藏答案，完整邻近难度回退 |
-| POST `/assessment/grade` | `{id, answer}` 判题 |
-| GET `/learning/recommend?level=L2&theme=...&exclude=...` | 带学习标识的分级推荐 |
-| GET `/learning/themes`、`/learning/videos` | 主题及视频资源 |
-| POST `/learning/chat` | `{message}` 返回最优命中的知识卡片/问答对 |
-| GET `/learning/progress`、PUT `/learning/progress/{card_id}` | 带学习标识的学习记录 |
-| POST `/chat/advice`、`/chat/advice/stream` | 问答；`message/level/history/model/api_key/reasoning_effort` |
-| GET `/simulation/cases`、`/simulation/cases/{id}` | 作答前不返回答案与解析 |
-| POST `/simulation/answer` | 带学习标识；`{case_id, choice, attempt_id}`；重试复用 UUID |
-| GET `/simulation/history` | 带学习标识的个人历史 |
-| POST `/decision/analyze-report` | `{content, source, symbol?}` 解析文本 |
-| POST `/decision/analyze` | 核对用户录入指标 |
-| PUT/GET/DELETE `/decision/portfolio[/symbol]` | 带学习标识的模拟持仓 |
-
-SSE 事件依次包含 `sources`、一个或多个 `delta`、可选 `error` 和 `done`，每个 `data` 为 JSON。后端对模型异常使用通用提示，不向页面返回异常中的凭据或内部连接信息。
-
-指标导入 JSON 示例（教学假设，不代表真实证券）：
-
-```json
-{
-  "symbol": "DEMO",
-  "name": "教学示例",
-  "source": "教学假设",
-  "as_of": "2026-10-02",
-  "price": 10,
-  "pe": 15,
-  "industry_pe": 20,
-  "roe": 12,
-  "debt_ratio": 40,
-  "shares": 100
-}
-```
-
-研报支持粘贴文本或上传 UTF-8 `.txt/.md`，20–50000 字；当前为原文句子提取和关键词归类，展示字符位置供核对，未实现 PDF/OCR 或大模型深度研报分析。指标分析使用用户数据，显示来源、日期和缺失字段；持仓名义金额按录入价格计算，不是实时市值。实时行情、真实交易和付费权限未接入。
 
 ## 验证与容器
 
 ```bash
 uv run --no-sync python -m unittest discover -v
-uv run --no-sync python -m compileall -q backend frontend main.py
+uv run --no-sync python -m compileall -q backend frontend scripts main.py
 ```
 
-测试使用临时 SQLite；模型调用被模拟，不需要 Key。UI 检查覆盖四个页面以及模拟作答、研报提交。真实 Key、容器和浏览器验证的情况见 `PLAN.md`。
+测试使用临时 SQLite 和模拟外部服务，覆盖用户隔离、重启持久化、作答幂等与快照、数据降级和页面操作。真实服务与人工验收要求见 [本地验收](docs/LOCAL_ACCEPTANCE.md)，演示流程见 [演示脚本](docs/DEMO.md)。
 
-装有 Docker 的环境可运行：
+装有 Docker 时可运行：
 
 ```bash
 docker compose config --quiet
 docker compose up --build -d --wait
 docker compose logs -f
-# 停止容器，保留数据库卷
 docker compose down
 ```
 
-容器 API 使用 `/data/finaca.db`，数据库保存在 `welmate-data` 命名卷。UI 通过内部服务名连接 API；宿主机端口绑定 `127.0.0.1`。`.env` 和本地数据库不进入镜像。CI 配置将在你 push 后触发；本轮没有 push 或正式上线。
-
-## 后续扩展
-
-- 扩充 L1.5（2 题）和 L3（5 题）题库，并评估定级质量。
-- 为检索建立固定问题集、量化召回率，再考虑语义检索。
-- 接入有来源及时间戳的行情服务。
-- 正式 SaaS 的账号、鉴权、数据库迁移及部署方案。
+数据库卷 `welmate-data` 持久化 `/data/finaca.db`；宿主机端口绑定本机，`.env` 与本地数据库不进入镜像。本机没有 Docker，构建及运行待验收；CI 在用户 push 后触发。本轮不 push、不上线。

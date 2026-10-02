@@ -90,7 +90,7 @@ try:
     a,b=st.columns(2)
     a.metric('作答次数',history['total_attempts']);b.metric('满分率',f"{history['correct_rate']}%")
     if history['recent']:
-        st.dataframe([{'案例':r['title'],'主题':r['theme'],'判断选项':r['choice'],'总分':r['score'],'作答时间':r['created_at']} for r in history['recent']],hide_index=True)
+        st.dataframe([{'案例':r['title'],'主题':r['theme'] or '旧版未记录','判断选项':r['choice'],'总分':r['score'],'作答时间':r['created_at']} for r in history['recent']],hide_index=True)
         selected=st.selectbox('回看一条记录',history['recent'],format_func=lambda r:f"{r['title']} · {r['score']} 分 · {r['created_at']}")
         if st.button('查看记录解析'):
             result=api.get(f"{URL}/attempts/{selected['attempt_id']}",timeout=10);result.raise_for_status()
