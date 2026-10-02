@@ -16,7 +16,7 @@ from .data import filter_bilibili_videos, get_bilibili_video_by_bvid, get_bilibi
 from .recommendation import select_cards
 from ...identity import learner_id
 from ...database import get_db
-from ...models import LearningProgress, KnowledgeCard
+from ...models import LearningProgress, KnowledgeCard, VideoProgress
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from typing import Literal
@@ -60,6 +60,11 @@ class VideoResource(BaseModel):
     summary: str
     key_points: List[str]
     duration: str
+    learning_topics: List[str] = []
+    checked_at: str | None = None
+    published_at: str | None = None
+    audit_status: str = 'pending'
+    audit_note: str = ''
 
 
 class VideoListResponse(BaseModel):
@@ -168,6 +173,38 @@ def recommend_learning_videos(
         videos=[VideoResource(**v) for v in selected],
         total=len(selected),
     )
+
+
+class VideoState(BaseModel):
+    completed: bool | None = None
+    favorite: bool | None = None
+    later: bool | None = None
+
+
+@router.get('/videos/progress')
+def video_progress(learner: str = Depends(learner_id), db: Session = Depends(get_db)):
+    rows=db.query(VideoProgress).filter_by(learner_id=learner).all()
+    return {'records':[dict(bvid=r.bvid,completed=r.completed,favorite=r.favorite,later=r.later,updated_at=r.updated_at) for r in rows]}
+
+
+@router.put('/videos/{bvid}/progress')
+def save_video_progress(bvid: str, req: VideoState, learner: str = Depends(learner_id), db: Session = Depends(get_db)):
+    if get_bilibili_video_by_bvid(bvid) is None:
+        raise HTTPException(404,'视频不存在或已退出目录')
+    changes=req.model_dump(exclude_none=True)
+    row=db.get(VideoProgress,(learner,bvid))
+    if row is None:
+        row=VideoProgress(learner_id=learner,bvid=bvid);db.add(row)
+    for field,value in changes.items():setattr(row,field,value)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        row=db.get(VideoProgress,(learner,bvid))
+        if row is None:raise
+        for field,value in changes.items():setattr(row,field,value)
+        db.commit()
+    return dict(bvid=row.bvid,completed=row.completed,favorite=row.favorite,later=row.later)
 
 
 @router.get("/videos/{bvid}", response_model=VideoResource)

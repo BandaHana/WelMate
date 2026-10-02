@@ -151,3 +151,13 @@ class StockView(Base):
     source = Column(String, nullable=False)
     as_of = Column(String)
     viewed_at = Column(DateTime(timezone=True), default=utc_now)
+
+
+class VideoProgress(Base):
+    __tablename__ = 'video_progress'
+    learner_id = Column(String, primary_key=True)
+    bvid = Column(String, primary_key=True)
+    completed = Column(Boolean, default=False, nullable=False)
+    favorite = Column(Boolean, default=False, nullable=False)
+    later = Column(Boolean, default=False, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)

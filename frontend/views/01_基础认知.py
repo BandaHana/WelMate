@@ -325,6 +325,12 @@ for i, (role, payload) in enumerate(st.session_state.chat_history):
 
         if theory_source:
             st.caption(f"理论出处：{theory_source}")
+        from backend.modules.learning.topics import topic_tags
+        from frontend.pathways import topic_links
+        if payload.get('id'):
+            for tag in topic_tags(title)[:2]:
+                st.caption('继续学习：'+tag)
+                topic_links(tag,f'knowledge_{i}_{tag}')
 
 # ── 底部知识来源声明 ──
 st.divider()

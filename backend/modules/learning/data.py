@@ -18,6 +18,7 @@ from .knowledge import get_cards, get_qa_pairs, get_rag_chunks, render_card, ren
 
 CURRENT_DIR = Path(__file__).resolve().parent
 VIDEO_DATA_PATH = CURRENT_DIR / "data" / "bilibili_finance_learning_videos_all.json"
+VIDEO_AUDIT_PATH = CURRENT_DIR / 'data' / 'video_audit.json'
 
 
 def get_all_topics():
@@ -42,7 +43,18 @@ def get_bilibili_videos() -> list[dict]:
     if not isinstance(data, list):
         return []
 
-    return data
+    from .topics import topic_tags
+    audit = json.loads(VIDEO_AUDIT_PATH.read_text()) if VIDEO_AUDIT_PATH.exists() else {}
+    result=[]
+    for video in data:
+        check=audit.get(video['bvid'],{})
+        if check.get('status') in ('unavailable','metadata_mismatch'):
+            continue
+        tags=topic_tags(' '.join([video['title'],*video.get('topics',[])]))
+        result.append({**video,'learning_topics':tags,'checked_at':check.get('checked_at'),
+                       'published_at':check.get('published_at'),'audit_status':check.get('status','pending'),
+                       'audit_note':check.get('note','链接、元数据和内容适宜性待核查。')})
+    return result
 
 
 def filter_bilibili_videos(

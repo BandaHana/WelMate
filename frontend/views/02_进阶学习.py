@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from components import LEVEL_META, get_user_level  # noqa: E402
 
 from frontend.config import api_url
+from frontend.pathways import topic_links
 API_URL = api_url("learning") + "/videos"
 
 _user_level = get_user_level()
@@ -74,6 +75,20 @@ if videos:
     # 前端筛选
     filtered_videos = videos
 
+    shared_topics=['全部']+sorted({t for v in videos for t in v.get('learning_topics',[])})
+    hint=st.session_state.pop('video_theme',None)
+    if hint in shared_topics:st.session_state.video_shared_theme=hint
+    shared=st.selectbox('关联知识主题',shared_topics,key='video_shared_theme')
+    state_filter=st.selectbox('学习记录筛选',['全部','已学完','收藏','稍后再学'])
+    try:
+        progress=httpx.get(API_URL+'/progress',timeout=10);progress.raise_for_status()
+        states={r['bvid']:r for r in progress.json()['records']}
+    except Exception:
+        states={};st.warning('学习记录暂时无法加载。')
+    if shared!='全部':filtered_videos=[v for v in filtered_videos if shared in v.get('learning_topics',[])]
+    field={'已学完':'completed','收藏':'favorite','稍后再学':'later'}.get(state_filter)
+    if field:filtered_videos=[v for v in filtered_videos if states.get(v['bvid'],{}).get(field)]
+
     if selected_level != "全部":
         filtered_videos = [
             video for video in filtered_videos
@@ -104,6 +119,9 @@ if videos:
     )
 
     # 视频卡片
+    if not filtered_videos:
+        st.info('当前条件没有视频，可切换到“全部”阶段，或进入相关知识和案例继续学习。')
+        if shared!='全部':topic_links(shared,'empty_video')
     for video in filtered_videos:
         with st.container(border=True):
             left, right = st.columns([4, 1])
@@ -126,6 +144,8 @@ if videos:
                 )
 
                 st.write(video["summary"])
+                st.caption(f"资料状态：{video['audit_status']} · 核查时间：{video.get('checked_at') or '待核查'} · 发布时间：{video.get('published_at') or '待核查'}")
+                st.caption(video['audit_note'])
 
                 with st.expander("查看核心知识点"):
                     for point in video.get("key_points", []):
@@ -139,5 +159,15 @@ if videos:
                 )
 
                 st.caption(f"BV号：{video['bvid']}")
+                saved=states.get(video['bvid'],{})
+                for field,label in [('completed','已学完'),('favorite','收藏'),('later','稍后再学')]:
+                    if st.button(('取消' if saved.get(field) else '标记')+label,key=f"{video['bvid']}_{field}"):
+                        try:
+                            result=httpx.put(f"{API_URL}/{video['bvid']}/progress",json={field:not saved.get(field,False)},timeout=10)
+                            result.raise_for_status();st.rerun()
+                        except Exception:st.error('学习状态保存失败，请重试。')
+            for tag in video.get('learning_topics',[])[:2]:
+                st.caption('继续学习：'+tag)
+                topic_links(tag,f"video_{video['bvid']}_{tag}")
 else:
     st.warning("当前没有可展示的视频资源。")

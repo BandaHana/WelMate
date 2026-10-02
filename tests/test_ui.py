@@ -38,6 +38,15 @@ class UITests(unittest.TestCase):
         self.run_page(None)
         self.run_page('views/02_进阶学习.py')
 
+    def test_video_save_and_link_to_knowledge(self):
+        def action(at):
+            next(b for b in at.button if b.label=='标记收藏').click().run(timeout=15)
+            self.assertTrue(any(b.label=='取消收藏' for b in at.button))
+            next(b for b in at.button if b.label=='复习知识').click().run(timeout=15)
+            self.assertTrue(any(x.value=='基础理财认知' for x in at.title))
+            self.assertTrue(at.session_state['chat_history'])
+        self.run_page('views/02_进阶学习.py',action)
+
     def test_simulation_page_renders(self):
         self.run_page('views/03_模拟判断.py')
 
