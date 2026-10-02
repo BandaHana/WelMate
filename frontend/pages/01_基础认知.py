@@ -12,8 +12,9 @@ from components import LEVEL_META, get_user_level  # noqa: E402
 from frontend.config import api_url
 LEARNING_API = api_url("learning")
 CHAT_API = api_url("chat")
-AI_MODEL = "deepseek-v4-flash"
-REASONING_LEVELS = {"低": "low", "中": "medium", "高": "high"}
+import os
+AI_MODEL = os.getenv("DEFAULT_MODEL", "deepseek-flash")
+REASONING_LEVELS = {"低": "low", "高": "high", "最高": "max"}
 
 _user_level = get_user_level()
 
@@ -39,7 +40,7 @@ with top_left:
 
 with top_right:
     st.subheader("AI 智能问答")
-    st.caption("DeepSeek v4 flash · 支持选择推理程度")
+    st.caption(f"{AI_MODEL} · 知识库增强问答")
 
     # ── AI 对话状态 ──
     if "ai_enabled" not in st.session_state:
@@ -66,9 +67,11 @@ with top_right:
             with st.expander("AI 对话记录", key="ai_expander", on_change="rerun"):
                 # 内置滑动窗口：对话在固定高度内滚动，页面不会被撑高
                 with st.container(height=360, border=True):
-                    for role, content in st.session_state.ai_chat_history:
+                    for idx, (role, content) in enumerate(st.session_state.ai_chat_history):
                         with st.chat_message(role):
                             st.markdown(content)
+                            for source in st.session_state.get("ai_sources", {}).get(idx, []):
+                                st.caption(f"{source['id']} · {source['title']} · {source['source']}")
 
         # ── API Key + 推理程度 + 问题输入 ──
         with st.form("ai_question_form", border=False):
@@ -106,23 +109,20 @@ with top_right:
             payload = {
                 "message": ai_question.strip(),
                 "model": AI_MODEL,
-                "reasoning_effort": REASONING_LEVELS.get(reasoning_label, "medium"),
+                "reasoning_effort": REASONING_LEVELS.get(reasoning_label, "high"),
+                "level": _user_level or "",
+                "history": [{"role":role, "content":content[:8000]} for role,content in st.session_state.ai_chat_history[-12:]],
             }
             if api_key.strip():
                 payload["api_key"] = api_key.strip()
 
             st.session_state.ai_chat_history.append(("user", ai_question.strip()))
-            with st.spinner("DeepSeek 思考中……"):
-                try:
-                    resp = httpx.post(
-                        f"{CHAT_API}/advice",
-                        json=payload,
-                        timeout=120,
-                    )
-                    resp.raise_for_status()
-                    reply = resp.json()["reply"]
-                except Exception as e:
-                    reply = f"暂时无法连接 AI 服务：{e}"
+            sources = []
+            try:
+                reply = st.write_stream(httpx.stream_chat(f"{CHAT_API}/advice/stream", payload, sources))
+            except Exception:
+                reply = "AI 问答暂不可用，请检查连接或稍后重试。"
+            st.session_state.setdefault("ai_sources", {})[len(st.session_state.ai_chat_history)] = sources
             st.session_state.ai_chat_history.append(("assistant", reply))
             st.session_state.ai_q_key += 1  # 清空输入条，等待下一次提问
             st.rerun()

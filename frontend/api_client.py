@@ -36,3 +36,26 @@ def post(url, **kwargs):
 
 def put(url, **kwargs):
     return httpx.put(url, headers=headers(), **kwargs)
+
+
+def stream_chat(url, payload, sources):
+    import json
+    completed = False
+    with httpx.stream('POST', url, json=payload, headers=headers(), timeout=90) as response:
+        response.raise_for_status()
+        kind = ''
+        for line in response.iter_lines():
+            if line.startswith('event: '):
+                kind = line[7:]
+            elif line.startswith('data: '):
+                data = json.loads(line[6:])
+                if kind == 'sources':
+                    sources.extend(data)
+                elif kind == 'delta':
+                    yield data
+                elif kind == 'error':
+                    yield '\n\n' + data + '\n\n'
+                elif kind == 'done':
+                    completed = True
+    if not completed:
+        raise RuntimeError('问答响应中断，请重试')
