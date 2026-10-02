@@ -6,13 +6,21 @@
 同时新增 B 站金融学习视频接口，用于进阶学习页替换演示数据。
 """
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends, Query
 from pydantic import BaseModel
 from typing import Optional, List
 import random
 
 from .knowledge import get_cards, render_card, render_qa, search
 from .data import filter_bilibili_videos, get_bilibili_video_by_bvid, get_bilibili_videos
+from .recommendation import select_cards
+from ...identity import learner_id
+from ...database import get_db
+from ...models import LearningProgress, KnowledgeCard
+from sqlalchemy.orm import Session
+from typing import Literal
+
+Level = Literal["", "L1", "L1.5", "L2", "L2.5", "L3"]
 
 router = APIRouter()
 
@@ -62,17 +70,16 @@ class VideoListResponse(BaseModel):
 # ── API ──
 
 @router.get("/recommend", response_model=RecommendResponse)
-def recommend_topics(count: int = 3, theme: str = ""):
+def recommend_topics(count: int = Query(3, ge=0, le=30), theme: str = "", level: Level = "",
+                     exclude: str = "", learner: str = Depends(learner_id), db: Session = Depends(get_db)):
     """返回 N 个推荐学习话题（从知识卡片库采样，可按主题筛选）"""
-    count = max(0, count)
     cards = get_cards()
-    if theme:
-        cards = [c for c in cards if c.get("module_theme") == theme]
-    selected = random.sample(cards, min(count, len(cards)))
+    learned = [r.card_id for r in db.query(LearningProgress).filter_by(learner_id=learner).all()]
+    selected = select_cards(cards, count, level, theme, exclude.split(','), learned)
     topics = [TopicResponse(**render_card(c)) for c in selected]
 
     # 兜底：知识库为空(文件缺失/全坏)时也给出可读提示，而非空列表
-    if not topics:
+    if not cards:
         topics = [TopicResponse(
             id="",
             title="知识库暂不可用",
@@ -80,6 +87,28 @@ def recommend_topics(count: int = 3, theme: str = ""):
             content="请确认 all_knowledge_base.jsonl 已就位后重启后端。",
         )]
     return RecommendResponse(topics=topics)
+
+
+@router.get("/themes")
+def themes():
+    from .knowledge import get_theme_options
+    return {"themes": sorted(get_theme_options())}
+
+
+@router.get("/progress")
+def progress(learner: str = Depends(learner_id), db: Session = Depends(get_db)):
+    rows = db.query(LearningProgress).filter_by(learner_id=learner).order_by(LearningProgress.learned_at.desc()).all()
+    return {"total": len(rows), "records": [{"card_id": r.card_id, "learned_at": r.learned_at} for r in rows]}
+
+
+@router.put("/progress/{card_id}")
+def mark_learned(card_id: str, learner: str = Depends(learner_id), db: Session = Depends(get_db)):
+    if db.get(KnowledgeCard, card_id) is None:
+        raise HTTPException(404, "知识卡片不存在")
+    if db.get(LearningProgress, (learner, card_id)) is None:
+        db.add(LearningProgress(learner_id=learner, card_id=card_id))
+        db.commit()
+    return {"card_id": card_id, "learned": True}
 
 
 @router.post("/chat", response_model=TopicResponse)

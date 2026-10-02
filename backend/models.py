@@ -76,3 +76,17 @@ class BLayerInsight(Base):
     quote = Column(Text)
     supplement_to = Column(JSON)
     raw_json = Column(JSON)
+
+from sqlalchemy import DateTime, Integer, Float
+from datetime import datetime, timezone
+
+
+def utc_now():
+    return datetime.now(timezone.utc)
+
+
+class LearningProgress(Base):
+    __tablename__ = 'learning_progress'
+    learner_id = Column(String, primary_key=True)
+    card_id = Column(String, primary_key=True)
+    learned_at = Column(DateTime(timezone=True), default=utc_now)

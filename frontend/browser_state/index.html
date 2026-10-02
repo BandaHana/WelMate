@@ -1,0 +1,19 @@
+<!doctype html><html><body><script>
+let fallback = null;
+function readState() {
+  const valid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  let id;
+  try { id = localStorage.getItem('welmate_learner_id'); } catch (_) {}
+  if (!valid.test(id || '')) id = fallback || crypto.randomUUID();
+  fallback = id;
+  try { localStorage.setItem('welmate_learner_id', id); } catch (_) {}
+  return {learner_id:id};
+}
+window.addEventListener('message', e => {
+  if (e.data.type === 'streamlit:render') {
+    window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setComponentValue',value:readState()}, '*');
+    window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setFrameHeight',height:0}, '*');
+  }
+});
+window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:componentReady',apiVersion:1}, '*');
+</script></body></html>

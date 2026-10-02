@@ -17,12 +17,14 @@ from components import (  # noqa: E402
     render_sidebar_level_card,
     sync_level_to_localstorage,
 )
+from frontend.api_client import ensure_learner
 
 st.set_page_config(
     page_title="WelMate 财伴",
     layout="wide",
     initial_sidebar_state="expanded",
 )
+ensure_learner()
 
 # ── 用户定级（首次访问弹窗） ───────────────────────────
 # 1. 若 URL 没有等级但 localStorage 有，用一段 JS 把等级补到 URL 并整页重载一次。

@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 import streamlit as st
-import httpx
+from frontend import api_client as httpx
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from components import LEVEL_META, get_user_level  # noqa: E402
@@ -138,10 +138,24 @@ if "chat_history" not in st.session_state:
 # ── 获取推荐选项（存 session_state，只有点「换一批」才刷新） ──
 def _fetch_recommend():
     try:
-        resp = httpx.get(f"{LEARNING_API}/recommend?count=3", timeout=5)
-        return resp.json()["topics"]
+        resp = httpx.get(f"{LEARNING_API}/recommend", params={"count":3, "level":_user_level or "", "theme":st.session_state.get("learning_theme", "全部").replace("全部", ""), "exclude":",".join(st.session_state.get("shown_topic_ids", []))}, timeout=5)
+        resp.raise_for_status()
+        topics = resp.json()["topics"]
+        st.session_state.shown_topic_ids = (st.session_state.get("shown_topic_ids", []) + [t["id"] for t in topics])[-100:]
+        return topics
     except Exception:
         return []
+
+try:
+    themes = httpx.get(f"{LEARNING_API}/themes", timeout=5).json()["themes"]
+except Exception:
+    themes = []
+st.selectbox("学习主题", ["全部"] + themes, key="learning_theme")
+_signature = (_user_level, st.session_state.learning_theme)
+if st.session_state.get("recommend_signature") != _signature:
+    st.session_state.recommend_topics = []
+    st.session_state.shown_topic_ids = []
+    st.session_state.recommend_signature = _signature
 
 if "recommend_topics" not in st.session_state or not st.session_state.recommend_topics:
     with st.spinner("正在为你推荐学习话题……"):
@@ -197,6 +211,8 @@ for i, topic in enumerate(recommend_topics):
                 st.session_state.chat_history.append((
                     "assistant",
                     {
+                        "id": data.get("id", ""),
+                        "difficulty": data.get("difficulty", ""),
                         "title": data.get("title", ""),
                         "content": data.get("content", ""),
                         "quiz_question": data.get("quiz_question", ""),
@@ -236,7 +252,9 @@ if send and user_input.strip():
     st.session_state.chat_history.append((
         "assistant",
         {
-            "title": data.get("title", ""),
+            "id": data.get("id", ""),
+                        "difficulty": data.get("difficulty", ""),
+                        "title": data.get("title", ""),
             "content": data.get("content", ""),
             "quiz_question": data.get("quiz_question", ""),
             "quiz_answer": data.get("quiz_answer", ""),
@@ -283,9 +301,27 @@ for i, (role, payload) in enumerate(st.session_state.chat_history):
                 if quiz_explanation:
                     st.markdown(f"**解析：** {quiz_explanation}")
 
+        if payload.get("difficulty") and payload.get("id") and st.button("标记已学", key=f"learned_{i}"):
+            try:
+                result = httpx.put(f"{LEARNING_API}/progress/{payload['id']}", timeout=5)
+                result.raise_for_status()
+                st.success("已记录学习进度")
+            except Exception:
+                st.error("学习记录保存失败，请重试")
+
         if theory_source:
             st.caption(f"理论出处：{theory_source}")
 
 # ── 底部知识来源声明 ──
 st.divider()
 st.caption("知识来源：《个人理财》、《货币经济学》、《西方经济学》等经典教材")
+
+with st.expander("我的学习记录"):
+    try:
+        progress = httpx.get(f"{LEARNING_API}/progress", timeout=5)
+        progress.raise_for_status()
+        st.write(f"已学习 {progress.json()['total']} 个知识点")
+        for record in progress.json()['records'][:20]:
+            st.caption(f"{record['card_id']} · {record['learned_at']}")
+    except Exception:
+        st.caption("暂时无法加载学习记录")
