@@ -41,3 +41,15 @@ def analyze_metrics(req):
     return dict(symbol=req.symbol,name=req.name,verdict='指标核对完成',facts=facts,comparisons=comparisons,
                 missing_fields=missing,source=req.source,as_of=req.as_of,
                 limitations=['未核验用户提供数据的真实性或时效性。','仅凭这些指标不能确定买卖时点或未来收益。'])
+
+
+def report_numbers(content):
+    """Extract literal numbers and units with original offsets, never infer values."""
+    result=[]
+    pattern=r'(?<![0-9.])[+−-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s*(?:%|％|亿元|万元|亿|万|元|倍|个百分点|年|月|日))?'
+    for match in re.finditer(pattern,content):
+        start,end=match.span()
+        context_start=max(0,start-35);context_end=min(len(content),end+35)
+        result.append(dict(text=match.group(),start=start,end=end,context=content[context_start:context_end]))
+        if len(result)>=100:break
+    return result

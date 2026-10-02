@@ -39,6 +39,9 @@ with report_tab:
             for point in result['positive_points']:st.write(point)
         with st.expander('核对原文依据'):
             st.dataframe(result['evidence'],hide_index=True)
+        with st.expander('原文数字与上下文'):
+            st.dataframe(result.get('numbers',[]),hide_index=True)
+            st.caption('仅识别原文数字与单位；报告期和财务含义仍需结合上下文核对。')
         st.caption(result['method']+' · '+result['source'])
         st.info(result['suggestion'])
 with metrics_tab:

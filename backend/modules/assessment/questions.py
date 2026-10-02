@@ -69,6 +69,8 @@ def load_questions() -> list[dict]:
             if parsed is not None:
                 questions.append(parsed)
 
+    from .supplemental import questions as extra_questions
+    questions.extend(extra_questions())
     return questions
 
 

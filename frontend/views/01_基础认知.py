@@ -255,12 +255,12 @@ if send and user_input.strip():
     st.session_state.chat_history = [("user", user_input.strip())]
     with st.spinner("正在查询知识库……"):
         try:
-            resp = httpx.post(
-                f"{LEARNING_API}/chat",
-                json={"message": user_input.strip()},
-                timeout=10,
-            )
-            data = resp.json()
+            resp = httpx.get(f'{LEARNING_API}/search',params={'keyword':user_input.strip()},timeout=10)
+            resp.raise_for_status()
+            search_data=resp.json()
+            st.session_state.kb_results=search_data['results']
+            st.session_state.kb_suggestions=search_data['suggestions']
+            data = search_data['results'][0] if search_data['results'] else {'title':'未找到可靠匹配','content':'可尝试下方建议知识点。'}
         except Exception as e:
             data = {"title": "请求失败", "content": f"无法连接后端服务：{e}"}
     st.session_state.chat_history.append((
@@ -277,6 +277,18 @@ if send and user_input.strip():
         },
     ))
     st.rerun()
+
+for suggestion in st.session_state.get('kb_suggestions',[]):
+    if st.button('学习：'+suggestion,key='suggest_'+suggestion):
+        result=httpx.post(f'{LEARNING_API}/chat',json={'message':suggestion},timeout=10)
+        if result.is_success:
+            st.session_state.chat_history=[('assistant',result.json())]
+            st.session_state.kb_suggestions=[];st.rerun()
+results=st.session_state.get('kb_results',[])
+if len(results)>1:
+    selected=st.selectbox('其他相关知识',results,format_func=lambda r:r['title'])
+    if st.button('阅读选中的知识'):
+        st.session_state.chat_history=[('assistant',selected)];_reset_quiz_visibility();st.rerun()
 
 # ── 学习记录展示 ──
 for i, (role, payload) in enumerate(st.session_state.chat_history):

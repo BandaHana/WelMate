@@ -1,14 +1,7 @@
 """Small-corpus Chinese/English lexical retrieval with explicit provenance."""
 import re
+from .lexical import tokens
 from backend.modules.learning.knowledge import get_cards, get_qa_pairs, get_rag_chunks, get_b_layer
-
-
-def tokens(text):
-    text = str(text).lower()
-    result = set(re.findall(r'[a-z0-9]{2,}', text))
-    for run in re.findall(r'[\u4e00-\u9fff]+', text):
-        result.update(run[i:i+2] for i in range(len(run)-1))
-    return result
 
 
 def retrieve(question, history=(), limit=5):

@@ -220,5 +220,14 @@ def search(keyword: str) -> List[Dict[str, Any]]:
         if kw in q_steam:
             scored.append((25, render_qa(q)))
 
+    from ...services.lexical import tokens
+    query=tokens(kw)
+    existing={r['id'] for _,r in scored}
+    for item,render,title_key,body_key in [(c,render_card,'title','plain_definition') for c in get_cards()] + [(q,render_qa,'question','answer') for q in get_qa_pairs()]:
+        if item['id'] in existing:continue
+        title=tokens(item.get(title_key,''));body=tokens(item.get(body_key,''))
+        score=len(query & title)*4+len(query & body)
+        if score>=4:
+            scored.append((score,render(item)))
     scored.sort(key=lambda x: x[0], reverse=True)
     return [item for _, item in scored]

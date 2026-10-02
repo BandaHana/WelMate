@@ -8,7 +8,7 @@ from ...database import get_db
 from ...identity import learner_id
 from ...models import SimulatedPosition, WatchItem, StockView
 from . import market
-from .analysis import report_evidence, analyze_metrics
+from .analysis import report_evidence, analyze_metrics, report_numbers
 
 router=APIRouter()
 
@@ -117,6 +117,7 @@ def analyze_report(req: ReportRequest):
     return dict(symbol=req.symbol,source=req.source,summary='\n'.join(f"[{s['id']}] {s['text']}" for s in selected),
                 risk_points=[f"[{s['id']}] {s['text']}" for s in risks],positive_points=[f"[{s['id']}] {s['text']}" for s in positive],
                 evidence=list(evidence.values()),method='原文句子提取与关键词归类',
+                numbers=report_numbers(req.content),
                 suggestion='核对报告期、数据口径和原始披露；这里展示原文线索，不据此给出买卖结论。',
                 limitations=['仅解析提供的文本，不验证报告真实性。','关键词归类可能遗漏信息；无匹配不代表不存在风险。'])
 

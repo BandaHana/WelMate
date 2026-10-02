@@ -42,6 +42,7 @@ class TopicResponse(BaseModel):
     quiz_answer: str = ""
     quiz_explanation: str = ""
     theory_source: str = ""
+    suggestions: List[str] = []
 
 
 class RecommendResponse(BaseModel):
@@ -141,7 +142,14 @@ def chat_learn(req: ChatRequest):
         title="未找到相关结果",
         summary=f"关于「{req.message}」暂无收录内容，建议换个关键词试试",
         content="知识库持续更新中……",
+        suggestions=['复利','分散投资','基金','风险与收益'],
     )
+
+
+@router.get('/search')
+def search_knowledge(keyword: str):
+    results=search(keyword)[:10]
+    return {'results':results,'suggestions':[] if results else ['复利','分散投资','基金','风险与收益']}
 
 
 @router.get("/videos", response_model=VideoListResponse)

@@ -164,3 +164,13 @@ add_case(11,'2024 年退市制度 — 单一指标与风险误读',2024,'股票'
  source('上交所转载：严格执行退市制度意见','https://www.sse.com.cn/home/component/news/c/c_20240412_10753177.shtml','2024-04-12'),
  '12 月监管答问提醒，不能仅凭个别财务指标推断退市，ST 与 *ST 也有区别；这是后续解释资料。',
  source('上交所转载：退市信息误读答问','https://www.sse.com.cn/home/component/news/c/c_20241224_10767119.shtml','2024-12-23'))
+
+# Vary option positions without changing their meaning or historical cutoff.
+for case in CASES[3:]:
+    for n,(field,answer_field) in enumerate([('options','answer'),('fact_options','fact_answer'),('reason_options','reason_answer')]):
+        old=case[field]
+        answer_text=next(o['label'] for o in old if o['key']==case[answer_field])
+        offset=(case['id']+n)%len(old)
+        ordered=old[offset:]+old[:offset]
+        case[field]=[dict(key=k,label=o['label']) for k,o in zip('ABC',ordered)]
+        case[answer_field]=next(o['key'] for o in case[field] if o['label']==answer_text)
