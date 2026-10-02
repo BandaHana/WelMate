@@ -1,6 +1,7 @@
 """FastAPI 应用入口 - 注册所有模块路由"""
 
-from fastapi import FastAPI
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from .database import init_db
@@ -11,7 +12,18 @@ from .modules.decision.router import router as decision_router
 from .modules.chat.router import router as chat_router
 from .modules.assessment.router import router as assessment_router
 
-app = FastAPI(title="WelMate 财伴", version="0.1.0")
+@asynccontextmanager
+async def lifespan(app):
+    init_db()
+    from .seed_knowledge import ensure_seeded
+    from .modules.learning.knowledge import get_counts
+    ensure_seeded()
+    if not get_counts()["knowledge_card"]:
+        raise RuntimeError("知识库为空，后端无法启动")
+    yield
+
+
+app = FastAPI(title="WelMate 财伴", version="0.1.0", lifespan=lifespan)
 
 # CORS —— 让 Streamlit 能跨域调 API
 app.add_middleware(
@@ -31,12 +43,13 @@ app.include_router(chat_router, prefix="/api/v1/chat", tags=["智能对话"])
 app.include_router(assessment_router, prefix="/api/v1/assessment", tags=["用户定级"])
 
 
-@app.on_event("startup")
-def on_startup():
-    init_db()  # 建表（含知识库四张结构化表）
-    from .seed_knowledge import ensure_seeded
-    n = ensure_seeded()  # 表空则把知识库全量灌入
-    print(f"数据库表已就绪，知识库入库 {n} 条")
+@app.get("/health")
+def health():
+    from .modules.learning.knowledge import get_counts
+    counts = get_counts()
+    if not counts["knowledge_card"]:
+        raise HTTPException(503, "知识库尚未就绪")
+    return {"status": "ok", "knowledge_counts": counts}
 
 
 @app.get("/")

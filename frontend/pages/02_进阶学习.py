@@ -9,7 +9,8 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from components import LEVEL_META, get_user_level  # noqa: E402
 
-API_URL = "http://localhost:8000/api/v1/learning/videos"
+from frontend.config import api_url
+API_URL = api_url("learning") + "/videos"
 
 _user_level = get_user_level()
 

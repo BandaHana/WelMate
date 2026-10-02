@@ -11,7 +11,10 @@ import streamlit as st
 import streamlit.components.v1 as components
 import httpx
 
-ASSESSMENT_API = "http://localhost:8000/api/v1/assessment"
+from frontend.config import api_url
+from frontend.assessment import init_state, submit, advance, should_finish
+
+ASSESSMENT_API = api_url("assessment")
 _LEVELS = ["L1", "L1.5", "L2", "L2.5", "L3"]
 _LEVEL_VALUE = {"L1": 1.0, "L1.5": 1.5, "L2": 2.0, "L2.5": 2.5, "L3": 3.0}
 _VALUE_LEVEL = {v: k for k, v in _LEVEL_VALUE.items()}
@@ -200,20 +203,7 @@ def sync_level_to_localstorage(level: str) -> None:
 # ── 定级弹窗 ─────────────────────────────────────────────
 
 def _init_assessment_state() -> None:
-    s = st.session_state
-    s.setdefault("assess_started", False)
-    s.setdefault("assess_finished", False)
-    s.setdefault("assess_intro_seen", False)    # 本次会话是否已展示过测试引导
-    s.setdefault("assess_current_level", 2.0)   # 起始 L2
-    s.setdefault("assess_streak_at_top", 0)     # L3 连对
-    s.setdefault("assess_streak_at_bottom", 0)  # L1 连错
-    s.setdefault("assess_question_count", 0)
-    s.setdefault("assess_correct_count", 0)
-    s.setdefault("assess_used_ids", [])
-    s.setdefault("assess_current_question", None)
-    s.setdefault("assess_current_feedback", None)  # 本题提交后的反馈
-    s.setdefault("assess_awaiting_next", False)    # 本题已判分、等"下一题"
-    s.setdefault("assess_loading_error", None)
+    init_state(st.session_state)
 
 
 def _fetch_question(level_label: str) -> dict | None:
@@ -264,78 +254,13 @@ def _start_assessment() -> None:
 def _submit_current(given_letter: str) -> None:
     """判当前题：更新等级/连对连错，把反馈存起来，但不切下一题。
 
-    注意：这里不增加 assess_question_count。题号只在用户点击"下一题"时 +1；
-    如果用户点击"查看结果"，则当前题会被 _advance_to_next 计入总数。
+    成功判分时计数并排除已答题；重复提交不改变状态。
     """
-    s = st.session_state
-    q = s.assess_current_question
-    if q is None or s.assess_awaiting_next:
-        return
-
-    grade = _grade_answer(q["id"], given_letter)
-    if grade is None:
-        return  # _grade_answer 已写错误信息
-
-    if grade["correct"]:
-        s.assess_correct_count += 1
-    s.assess_current_feedback = {
-        "given": given_letter,
-        "correct": grade["correct"],
-        "correct_letter": grade["correct_letter"],
-        "explanation": grade["explanation"],
-    }
-
-    level = s.assess_current_level
-    level = min(3.0, level + 0.5) if grade["correct"] else max(1.0, level - 0.5)
-    s.assess_current_level = level
-
-    if level == 3.0 and grade["correct"]:
-        s.assess_streak_at_top += 1
-    else:
-        s.assess_streak_at_top = 0
-    if level == 1.0 and not grade["correct"]:
-        s.assess_streak_at_bottom += 1
-    else:
-        s.assess_streak_at_bottom = 0
-
-    s.assess_awaiting_next = True
+    submit(st.session_state, given_letter, _grade_answer)
 
 
 def _advance_to_next() -> None:
-    """从"已判分"状态切到下一题，或在满足终止条件时进入结果页。
-
-    只有这个入口会增加题号（assess_question_count）：
-    - 点击"下一题"：当前题计入已答数量，然后加载下一题；
-    - 点击"查看结果"：当前题计入已答数量，立即结束，不再抽下一题。
-    """
-    s = st.session_state
-    # 把当前题加入 used（在此刻而非提交时，避免同题被下一轮抽回）
-    if s.assess_current_question:
-        s.assess_used_ids.append(s.assess_current_question["id"])
-    s.assess_current_feedback = None
-    s.assess_awaiting_next = False
-
-    # 当前题号 = 已完成题数 + 1。点击"下一题/查看结果"时，当前题已完成。
-    current_number = s.assess_question_count + 1
-    s.assess_question_count = current_number
-
-    level = s.assess_current_level
-    # 至少答 5 题才允许触顶/触底提前终止，避免 L2 连对 3 题就过早定到 L3
-    reached_min = current_number >= 5
-    at_top = level == 3.0 and s.assess_streak_at_top >= 2
-    at_bottom = level == 1.0 and s.assess_streak_at_bottom >= 2
-    hit_cap = current_number >= 8
-    if hit_cap or (reached_min and (at_top or at_bottom)):
-        s.assess_finished = True
-        s.assess_current_question = None
-        return
-
-    q = _fetch_question(_VALUE_LEVEL[level])
-    if q is None:
-        # 题目加载失败时保留测试进度，由上层展示错误和"重试"，
-        # 不要直接进入结果页，否则用户会被误判成当前等级。
-        return
-    s.assess_current_question = q
+    advance(st.session_state, _fetch_question)
 
 
 @st.dialog("欢迎来到 WelMate 财伴", width="large")
@@ -407,7 +332,7 @@ def _render_question() -> None:
         return
 
     st.caption(
-        f"第 {s.assess_question_count + 1} 题（共约 6–8 题）"
+        f"第 {s.assess_question_count if s.assess_awaiting_next else s.assess_question_count + 1} 题（共约 6–8 题）"
         f" · 当前难度 {q['difficulty']}"
     )
     st.markdown(f"### {q['stem']}")
@@ -447,20 +372,7 @@ def _render_question() -> None:
             if fb["explanation"]:
                 st.info(f"💡 {fb['explanation']}")
 
-        at_top = (
-            s.assess_current_level == 3.0 and s.assess_streak_at_top >= 2
-        )
-        at_bottom = (
-            s.assess_current_level == 1.0 and s.assess_streak_at_bottom >= 2
-        )
-        # 必须与 _advance_to_next 的终止条件保持一致：
-        # 当前题号 = 已完成题数 + 1；答满 8 题，或至少答 5 题后触顶/触底。
-        current_number = s.assess_question_count + 1
-        reached_min = current_number >= 5
-        last_question = (
-            (reached_min and (at_top or at_bottom))
-            or current_number >= 8
-        )
+        last_question = should_finish(s)
         if st.button(
             "查看结果" if last_question else "下一题",
             type="primary",

@@ -6,6 +6,7 @@ from pathlib import Path
 import streamlit as st
 
 # 让 `from components import ...` 在 streamlit 运行时可用
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).parent))
 
 from components import (  # noqa: E402

@@ -9,8 +9,9 @@ import httpx
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from components import LEVEL_META, get_user_level  # noqa: E402
 
-LEARNING_API = "http://localhost:8000/api/v1/learning"
-CHAT_API = "http://localhost:8000/api/v1/chat"
+from frontend.config import api_url
+LEARNING_API = api_url("learning")
+CHAT_API = api_url("chat")
 AI_MODEL = "deepseek-v4-flash"
 REASONING_LEVELS = {"低": "low", "中": "medium", "高": "high"}
 
