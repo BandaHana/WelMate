@@ -126,3 +126,28 @@ class SimulationFeedback(Base):
     __tablename__ = 'simulation_feedback'
     attempt_id = Column(String, primary_key=True)
     content = Column(JSON, nullable=False)
+
+
+class MarketCache(Base):
+    __tablename__ = 'market_cache'
+    key = Column(String, primary_key=True)
+    content = Column(JSON, nullable=False)
+    fetched_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class WatchItem(Base):
+    __tablename__ = 'watch_item'
+    learner_id = Column(String, primary_key=True)
+    symbol = Column(String, primary_key=True)
+    name = Column(String, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
+
+
+class StockView(Base):
+    __tablename__ = 'stock_view'
+    id = Column(String, primary_key=True)
+    learner_id = Column(String, index=True, nullable=False)
+    symbol = Column(String, nullable=False)
+    source = Column(String, nullable=False)
+    as_of = Column(String)
+    viewed_at = Column(DateTime(timezone=True), default=utc_now)

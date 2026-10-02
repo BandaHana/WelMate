@@ -7,7 +7,7 @@ from frontend.config import api_url
 
 URL=api_url('decision')
 st.title('理财决策辅助')
-report_tab,metrics_tab,portfolio_tab=st.tabs(['研报文本解析','指标核对','模拟持仓'])
+stock_tab,report_tab,metrics_tab,watch_tab=st.tabs(['股票资料查询','研报文本解析','手工指标核对','关注列表'])
 with report_tab:
     st.caption('粘贴研报或上传 UTF-8 文本，提取摘要及待核实线索。')
     with st.form('report_form'):
@@ -52,7 +52,7 @@ with metrics_tab:
         values={}
         for key,label in [('price','价格'),('change_pct','涨跌幅（%）'),('pe','市盈率'),('industry_pe','行业市盈率'),('roe','ROE（%）'),('debt_ratio','资产负债率（%）')]:
             values[key]=st.number_input(label,value=None,step=.1,key=f'metric_{key}')
-        shares=st.number_input('模拟股数',min_value=1,value=100,step=1)
+        shares=None
         send=st.form_submit_button('核对指标')
     if send:
         try:
@@ -73,21 +73,91 @@ with metrics_tab:
         st.caption(f"来源：{result['source']} · 日期：{result['as_of']}")
         if result['missing_fields']:st.warning('尚缺：'+'、'.join(result['missing_fields']))
         for note in result['limitations']:st.caption(note)
-        payload=st.session_state.metrics_payload
-        if payload.get('price') and payload.get('shares') and st.button('保存为模拟持仓'):
-            try:
-                response=api.put(f"{URL}/portfolio/{payload['symbol']}",json=payload,timeout=10)
-                response.raise_for_status();st.success('模拟持仓已保存');st.rerun()
-            except Exception:st.error('保存失败，请重试。')
-with portfolio_tab:
-    st.caption('这是模拟记录；名义金额按录入价格计算，不代表当前市值。')
+with watch_tab:
+    st.caption('关注列表只保存标的与查看记录，可以离线使用。')
+    with st.form('watch_form'):
+        code=st.text_input('关注代码',placeholder='600519 或 000001.SZ')
+        label=st.text_input('标的名称')
+        save=st.form_submit_button('添加关注')
+    if save:
+        try:
+            response=api.put(f'{URL}/watchlist/{code}',json={'name':label},timeout=10)
+            response.raise_for_status();st.success('已保存关注');st.rerun()
+        except Exception:st.error('保存失败，请检查代码和名称。')
     try:
-        response=api.get(f'{URL}/portfolio',timeout=10);response.raise_for_status()
-        positions=response.json()['positions']
-        if positions:
-            st.dataframe(positions,hide_index=True)
-            selected=st.selectbox('选择要移除的模拟持仓',[p['symbol'] for p in positions])
-            if st.button('移除模拟持仓'):
-                response=api.delete(f'{URL}/portfolio/{selected}',timeout=10);response.raise_for_status();st.rerun()
-        else:st.info('暂无模拟持仓。')
-    except Exception:st.error('模拟持仓加载或操作失败，请重试。')
+        response=api.get(f'{URL}/watchlist',timeout=10);response.raise_for_status()
+        watch=response.json()
+        if watch['items']:
+            st.dataframe(watch['items'],hide_index=True)
+            selected=st.selectbox('选择关注标的',watch['items'],format_func=lambda r:f"{r['name']}（{r['symbol']}）")
+            if st.button('查看关注标的资料'):
+                response=api.get(f"{URL}/stocks/{selected['symbol']}",timeout=60);response.raise_for_status()
+                st.session_state.stock_result=response.json();st.rerun()
+            if st.button('移除关注'):
+                response=api.delete(f"{URL}/watchlist/{selected['symbol']}",timeout=10);response.raise_for_status();st.rerun()
+        else:st.info('暂无关注标的。')
+        with st.expander('最近查看记录'):
+            st.dataframe(watch['recent_views'],hide_index=True)
+    except Exception:st.error('关注记录暂时无法加载，请重试。')
+with stock_tab:
+    st.caption('主动查询时访问外部数据。收盘日线按原始日期展示，Token 在本地 .env 配置。')
+    with st.form('stock_search'):
+        keyword=st.text_input('股票代码或名称',placeholder='例如：600519、贵州茅台')
+        search=st.form_submit_button('查询股票')
+    if search:
+        st.session_state.pop('stock_result',None)
+        st.session_state.pop('stock_announcements',None)
+        st.session_state.stock_candidates=[]
+        try:
+            if any(c.isdigit() for c in keyword):
+                response=api.get(f'{URL}/stocks/{keyword.strip()}',timeout=60);response.raise_for_status()
+                st.session_state.stock_result=response.json()
+            else:
+                response=api.get(f'{URL}/stocks/search',params={'keyword':keyword.strip()},timeout=15);response.raise_for_status()
+                result=response.json();st.session_state.stock_candidates=result['stocks']
+                if not result['stocks']:st.info(result.get('message','未找到匹配股票，可换名称或输入六位代码。'))
+        except Exception:st.error('查询失败，请检查代码格式或后端连接。')
+    if st.session_state.get('stock_candidates'):
+        selected=st.selectbox('匹配股票',st.session_state.stock_candidates,format_func=lambda r:f"{r['name']}（{r['symbol']}）")
+        if st.button('查看所选股票'):
+            try:
+                response=api.get(f"{URL}/stocks/{selected['symbol']}",timeout=60);response.raise_for_status()
+                st.session_state.stock_result=response.json();st.session_state.pop('stock_announcements',None)
+            except Exception:st.error('资料获取失败，请重试。')
+    value=st.session_state.get('stock_result')
+    if value:
+        st.subheader(f"{value['name']}（{value['symbol']}）")
+        st.info(value['message'])
+        st.caption(f"状态：{value['status']} · 获取方式：{value['delivery']} · 来源：{value['source']}")
+        st.link_button('数据源字段说明',value['source_url'])
+        if value.get('price') is not None:
+            st.metric(f"{value['as_of']} 收盘价",value['price'])
+            st.caption('获取时间：'+value.get('fetched_at','未知'))
+            for field,label in [('change_pct','该交易日涨跌幅（%）'),('volume_lots','成交量（手）'),('volume_change_pct','相对前一有数据交易日成交量变化（%）'),('pe_ttm','滚动市盈率'),('pb','市净率')]:
+                st.write(f"{label}：{value.get(field) if value.get(field) is not None else '资料缺失'}")
+            st.caption('涨跌幅以资料中的除权昨收为基准；成交量变化只描述量的变化，不证明资金方向。市盈率和市净率需要结合行业、利润质量与报告口径，亏损时常规 PE 比较不适用。')
+        for warning in value.get('warnings',[]):st.warning(warning)
+        cols=st.columns(3)
+        with cols[0]:
+            if st.button('刷新资料'):
+                try:
+                    response=api.get(f"{URL}/stocks/{value['symbol']}",params={'refresh':'true'},timeout=60);response.raise_for_status()
+                    st.session_state.stock_result=response.json();st.rerun()
+                except Exception:st.error('刷新失败，请重试。')
+        with cols[1]:
+            if st.button('关注这个标的'):
+                response=api.put(f"{URL}/watchlist/{value['symbol']}",json={'name':value['name']},timeout=10)
+                if response.is_success:st.success('已关注')
+                else:st.error('关注保存失败')
+        with cols[2]:
+            if st.button('获取近期公司公告'):
+                try:
+                    response=api.get(f"{URL}/stocks/{value['symbol']}/announcements",timeout=15);response.raise_for_status()
+                    st.session_state.stock_announcements={'symbol':value['symbol'],**response.json()}
+                except Exception:st.error('公告暂时无法获取。')
+        news=st.session_state.get('stock_announcements',{})
+        if news.get('symbol')==value['symbol']:
+            st.subheader('披露资料')
+            if not news.get('items'):st.caption(news.get('message','最近三十天未返回公告；这不代表没有风险事项。'))
+            for item in news.get('items',[]):
+                st.link_button(f"{item['date']} · {item['title']}",item['url']);st.caption(item['source'])
