@@ -22,8 +22,10 @@ st.markdown(case['background'])
 st.write(case['question'])
 with st.form(f'{key}_form'):
     option = st.radio('你的判断',case['options'],format_func=lambda o:f"{o['key']}. {o['label']}",index=None,disabled=state['feedback'] is not None)
-    send = st.form_submit_button('提交判断',disabled=option is None or state['feedback'] is not None)
-if send:
+    send = st.form_submit_button('提交判断',disabled=state['feedback'] is not None)
+if send and option is None:
+    st.warning("请先选择一个选项。")
+if send and option is not None:
     try:
         response=api.post(f'{URL}/answer',json={'case_id':case['id'],'choice':option['key'],'attempt_id':state['attempt_id']},timeout=10)
         response.raise_for_status()

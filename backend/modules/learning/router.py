@@ -18,6 +18,7 @@ from ...identity import learner_id
 from ...database import get_db
 from ...models import LearningProgress, KnowledgeCard
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 from typing import Literal
 
 Level = Literal["", "L1", "L1.5", "L2", "L2.5", "L3"]
@@ -107,7 +108,12 @@ def mark_learned(card_id: str, learner: str = Depends(learner_id), db: Session =
         raise HTTPException(404, "知识卡片不存在")
     if db.get(LearningProgress, (learner, card_id)) is None:
         db.add(LearningProgress(learner_id=learner, card_id=card_id))
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            if db.get(LearningProgress, (learner, card_id)) is None:
+                raise
     return {"card_id": card_id, "learned": True}
 
 

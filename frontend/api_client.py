@@ -9,16 +9,23 @@ _browser_state = components.declare_component('welmate_browser_state', path=str(
 
 
 def ensure_learner():
-    if st.session_state.get('learner_id'):
-        return
-    result = _browser_state(key='browser_identity')
-    if not result:
+    from frontend.assessment import LEVEL_VALUE
+    hint = st.query_params.get('ul')
+    command = st.session_state.get('browser_command')
+    if command is None:
+        command = {'action':'set','value':hint} if hint in LEVEL_VALUE else {'action':'read'}
+    result = _browser_state(command=command, key='browser_identity')
+    if isinstance(result, dict):
+        try:
+            st.session_state.learner_id = str(UUID(result['learner_id']))
+            level = result.get('level')
+            expected = command.get('value') if command['action']=='set' else None
+            st.session_state.browser_level = level if command['action']=='read' or level == expected else None
+        except (ValueError, KeyError, TypeError):
+            st.error('浏览器学习标识加载失败，请刷新重试。')
+            st.stop()
+    if not st.session_state.get('learner_id'):
         st.caption('正在恢复你的学习记录……')
-        st.stop()
-    try:
-        st.session_state.learner_id = str(UUID(result['learner_id']))
-    except (ValueError, KeyError, TypeError):
-        st.error('浏览器学习标识加载失败，请刷新重试。')
         st.stop()
 
 

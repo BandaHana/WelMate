@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import streamlit as st
-import streamlit.components.v1 as components
 import httpx
 
 from frontend.config import api_url
@@ -120,84 +119,29 @@ def get_user_level() -> str | None:
 
 
 def persist_level(level: str) -> None:
-    """把等级写入 query param（立即生效）+ localStorage（跨会话保持）。"""
     if level not in _LEVEL_VALUE:
         raise ValueError(f"invalid level: {level}")
+    st.session_state.browser_command = {"action":"set", "value":level}
+    st.session_state.user_level = level
     st.query_params[QUERY_KEY] = level
-    _write_localstorage(STORAGE_KEY, level)
 
 
 def clear_persisted_level() -> None:
-    """清除等级（用于"重新测试"按钮）。"""
-    # 先写 localStorage（同步 removeItem），再清 query param 触发 rerun
-    _clear_localstorage(STORAGE_KEY)
-    # query_params.pop 会触发 rerun
+    st.session_state.browser_command = {"action":"clear"}
+    st.session_state.browser_level = None
     st.query_params.pop(QUERY_KEY, None)
 
 
-def _write_localstorage(key: str, value: str) -> None:
-    """在浏览器父窗口写 localStorage（0 高度 iframe，不可见）。"""
-    html = f"""
-    <script>
-      try {{
-        window.parent.localStorage.setItem({key!r}, {value!r});
-      }} catch (e) {{}}
-    </script>
-    """
-    components.html(html, height=0)
-
-
-def _clear_localstorage(key: str) -> None:
-    html = f"""
-    <script>
-      try {{
-        window.parent.localStorage.removeItem({key!r});
-      }} catch (e) {{}}
-    </script>
-    """
-    components.html(html, height=0)
-
-
 def hydrate_level_from_localstorage() -> None:
-    """应用启动时调用一次：若 query param 没有等级但 localStorage 有，
-    则把 localStorage 的值补到 URL 上并整页重载一次，让 Python 端读到。"""
-    if st.query_params.get(QUERY_KEY):
-        return
-    html = f"""
-    <script>
-      (function() {{
-        try {{
-          var v = window.parent.localStorage.getItem({STORAGE_KEY!r});
-          if (v) {{
-            var u = new URL(window.parent.location.href);
-            u.searchParams.set({QUERY_KEY!r}, v);
-            window.parent.location.href = u.toString();
-          }}
-        }} catch (e) {{}}
-      }})();
-    </script>
-    """
-    components.html(html, height=0)
+    level = st.session_state.get("browser_level")
+    if level in _LEVEL_VALUE and not st.query_params.get(QUERY_KEY):
+        st.session_state.user_level = level
+        st.query_params[QUERY_KEY] = level
 
 
 def sync_level_to_localstorage(level: str) -> None:
-    """等级已在 URL 中（刷新/外链场景）时，把它幂等写回 localStorage。
-
-    与 persist_level 的区别：不改 query param、不触发 rerun。"""
-    if level not in _LEVEL_VALUE:
-        return
-    html = f"""
-    <script>
-      (function() {{
-        try {{
-          if (window.parent.localStorage.getItem({STORAGE_KEY!r}) !== {level!r}) {{
-            window.parent.localStorage.setItem({STORAGE_KEY!r}, {level!r});
-          }}
-        }} catch (e) {{}}
-      }})();
-    </script>
-    """
-    components.html(html, height=0)
+    if level in _LEVEL_VALUE:
+        st.session_state.browser_command = {"action":"set", "value":level}
 
 
 # ── 定级弹窗 ─────────────────────────────────────────────
@@ -307,7 +251,7 @@ def _render_intro() -> None:
             我们会根据答题情况把你定位在
             <b>L1 零基础</b> ～ <b>L3 进阶</b> 之间，
             然后为你推荐合适的内容。<br/>
-            共约 6–8 道选择题，题目会根据你的回答自适应调整难度。
+            共约 5–8 道选择题，题目会根据你的回答自适应调整难度。
           </p>
         </div>
         """,
@@ -332,7 +276,7 @@ def _render_question() -> None:
         return
 
     st.caption(
-        f"第 {s.assess_question_count if s.assess_awaiting_next else s.assess_question_count + 1} 题（共约 6–8 题）"
+        f"第 {s.assess_question_count if s.assess_awaiting_next else s.assess_question_count + 1} 题（共约 5–8 题）"
         f" · 当前难度 {q['difficulty']}"
     )
     st.markdown(f"### {q['stem']}")

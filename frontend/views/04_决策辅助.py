@@ -14,11 +14,13 @@ with report_tab:
         symbol=st.text_input('标的代码（可选）')
         source=st.text_input('报告来源',value='用户提供研报文本')
         upload=st.file_uploader('上传研报文本',type=['txt','md'])
-        content=st.text_area('研报正文',height=200)
+        content=st.text_area('研报正文',height=200,max_chars=50000)
         send=st.form_submit_button('解析研报')
     if send:
         try:
-            text=content.strip() or (upload.getvalue().decode('utf-8-sig') if upload else '')
+            if upload and upload.size > 200000:
+                raise ValueError('研报文件过大')
+            text=content if content.strip() else (upload.getvalue().decode('utf-8-sig') if upload else '')
             response=api.post(f'{URL}/analyze-report',json={'symbol':symbol,'source':source,'content':text},timeout=15)
             response.raise_for_status();st.session_state.report_result=response.json()
         except Exception:

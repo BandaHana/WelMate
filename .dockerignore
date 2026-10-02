@@ -1,0 +1,11 @@
+.git
+.venv
+.env
+*.db
+*.db-*
+__pycache__
+**/__pycache__
+知识库书籍
+filesignore
+tests
+.vscode

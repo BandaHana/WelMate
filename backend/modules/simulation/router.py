@@ -4,6 +4,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 from ...database import get_db
 from ...identity import learner_id
 from ...models import SimulationAttempt
@@ -59,7 +60,16 @@ def submit_answer(req: AnswerRequest, learner: str = Depends(learner_id), db: Se
         correct = req.choice == case['answer']
         row = SimulationAttempt(id=str(req.attempt_id),learner_id=learner,case_id=req.case_id,
                                 choice=req.choice,correct=correct,score=10 if correct else 0)
-        db.add(row); db.commit()
+        db.add(row)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            row = db.get(SimulationAttempt, str(req.attempt_id))
+            if row is None:
+                raise
+            if row.learner_id != learner or row.case_id != req.case_id or row.choice != req.choice:
+                raise HTTPException(409, '作答标识已使用，请开始新一轮练习')
     stats = statistics(db,learner)
     return dict(correct=row.correct,score=row.score,correct_letter=case['answer'],explanation=case['explanation'],
                 total_attempts=stats['total_attempts'],correct_rate=stats['correct_rate'])

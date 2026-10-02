@@ -1,6 +1,5 @@
 """Launch WelMate's API and UI, with readiness and child-process cleanup."""
 import argparse
-import importlib.util
 import os
 from pathlib import Path
 import signal

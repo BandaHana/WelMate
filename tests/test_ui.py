@@ -7,7 +7,7 @@ from tests.test_api import app, TestClient
 
 
 class UITests(unittest.TestCase):
-    def run_page(self, page):
+    def run_page(self, page, action=None):
         with TestClient(app) as c:
             def get(url, **kwargs):
                 kwargs.pop('timeout', None)
@@ -16,22 +16,61 @@ class UITests(unittest.TestCase):
             def post(url, **kwargs):
                 kwargs.pop('timeout', None)
                 return c.post(urlsplit(url).path, **kwargs)
+            def put(url, **kwargs):
+                kwargs.pop('timeout', None)
+                return c.put(urlsplit(url).path, **kwargs)
+            def delete(url, **kwargs):
+                kwargs.pop('timeout', None)
+                return c.delete(urlsplit(url).path, **kwargs)
             at = AppTest.from_file('frontend/app.py')
             at.session_state['learner_id'] = str(uuid4())
             at.session_state['user_level'] = 'L2'
-            with patch('httpx.get', side_effect=get), patch('httpx.post', side_effect=post):
+            with patch('httpx.get', side_effect=get), patch('httpx.post', side_effect=post), patch('httpx.put', side_effect=put), patch('httpx.delete', side_effect=delete):
                 at.run(timeout=15)
                 if page:
                     at.switch_page(page).run(timeout=15)
+                if action:
+                    action(at)
                 self.assertEqual(len(at.exception), 0, str(at.exception))
             return at
 
     def test_learning_and_video_pages_render(self):
         self.run_page(None)
-        self.run_page('pages/02_进阶学习.py')
+        self.run_page('views/02_进阶学习.py')
 
     def test_simulation_page_renders(self):
-        self.run_page('pages/03_模拟判断.py')
+        self.run_page('views/03_模拟判断.py')
 
     def test_decision_page_renders(self):
-        self.run_page('pages/04_决策辅助.py')
+        self.run_page('views/04_决策辅助.py')
+
+    def test_simulation_form_can_submit_after_selection(self):
+        def action(at):
+            button=next(b for b in at.button if b.label=='提交判断')
+            self.assertFalse(button.disabled)
+            at.radio[0].set_value({'key':'A','label':'资产价格下跌且短期用钱，可能被迫在不利时点卖出'})
+            button.click().run(timeout=15)
+            self.assertTrue(any('本次得分 10' in x.value for x in at.success))
+            self.assertEqual(at.metric[0].value,'1')
+        self.run_page('views/03_模拟判断.py',action)
+
+    def test_report_form_shows_input_evidence(self):
+        def action(at):
+            at.text_area[0].set_value('公司营业收入增长15%。毛利率下降，存在竞争风险。经营现金流改善。')
+            next(b for b in at.button if b.label=='解析研报').click().run(timeout=15)
+            self.assertTrue(any('营业收入增长15%' in x.value for x in at.markdown))
+            self.assertEqual(len(at.error),0)
+        self.run_page('views/04_决策辅助.py',action)
+
+    def test_ai_form_displays_stream_reply_and_sources(self):
+        def stream(url,payload,sources):
+            sources.append(dict(id='card',title='复利',source='测试来源'))
+            yield '复利回答 [1]'
+        def action(at):
+            with patch('frontend.api_client.stream_chat',side_effect=stream):
+                next(b for b in at.button if b.label=='使用 AI 问答').click().run(timeout=15)
+                next(t for t in at.text_input if t.key=='ai_question_0').set_value('复利')
+                next(b for b in at.button if b.key=='FormSubmitter:ai_question_form-发送').click().run(timeout=15)
+                self.assertTrue(any('复利回答' in x.value for x in at.markdown))
+                self.assertTrue(any('测试来源' in x.value for x in at.caption))
+        self.run_page(None,action)

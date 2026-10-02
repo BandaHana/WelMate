@@ -1,17 +1,23 @@
 <!doctype html><html><body><script>
 let fallback = null;
-function readState() {
+function readState(command) {
   const valid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   let id;
   try { id = localStorage.getItem('welmate_learner_id'); } catch (_) {}
   if (!valid.test(id || '')) id = fallback || crypto.randomUUID();
   fallback = id;
   try { localStorage.setItem('welmate_learner_id', id); } catch (_) {}
-  return {learner_id:id};
+  let level = null;
+  try {
+    if (command.action === 'set') localStorage.setItem('welmate_user_level', command.value);
+    if (command.action === 'clear') localStorage.removeItem('welmate_user_level');
+    level = localStorage.getItem('welmate_user_level');
+  } catch (_) {}
+  return {learner_id:id, level};
 }
 window.addEventListener('message', e => {
   if (e.data.type === 'streamlit:render') {
-    window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setComponentValue',value:readState()}, '*');
+    window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setComponentValue',value:readState(e.data.args.command || {action:'read'})}, '*');
     window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setFrameHeight',height:0}, '*');
   }
 });

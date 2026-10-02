@@ -70,8 +70,8 @@ with top_right:
                     for idx, (role, content) in enumerate(st.session_state.ai_chat_history):
                         with st.chat_message(role):
                             st.markdown(content)
-                            for source in st.session_state.get("ai_sources", {}).get(idx, []):
-                                st.caption(f"{source['id']} · {source['title']} · {source['source']}")
+                            for number, source in enumerate(st.session_state.get("ai_sources", {}).get(idx, []), 1):
+                                st.caption(f"[{number}] {source['id']} · {source['title']} · {source['source']}")
 
         # ── API Key + 推理程度 + 问题输入 ──
         with st.form("ai_question_form", border=False):

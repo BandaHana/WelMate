@@ -5,7 +5,7 @@ from tests.test_api import app, TestClient
 
 class DecisionTests(unittest.TestCase):
     def test_reports_depend_on_input_and_have_exact_evidence(self):
-        texts=['公司营业收入增长15%。毛利率下降，存在竞争风险。经营现金流改善。',
+        texts=['  公司营业收入增长15%。毛利率下降，存在竞争风险。经营现金流改善。  ',
                '公司发生亏损，收入下降20%。经营现金流减少，存在债务违约风险。']
         with TestClient(app) as c:
             results=[c.post('/api/v1/decision/analyze-report',json={'content':t}).json() for t in texts]

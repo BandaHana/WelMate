@@ -2,7 +2,6 @@
 
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
 
 from .database import init_db
 from .modules.learning.router import router as learning_router
@@ -25,18 +24,9 @@ async def lifespan(app):
 
 app = FastAPI(title="WelMate 财伴", version="0.1.0", lifespan=lifespan)
 
-# CORS —— 让 Streamlit 能跨域调 API
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
 # 注册四大模块路由
 app.include_router(learning_router, prefix="/api/v1/learning", tags=["基础认知"])
-app.include_router(advanced_router, prefix="/api/v1/advanced", tags=["进阶学习"])
+app.include_router(advanced_router, prefix="/api/v1/advanced", tags=["进阶学习"], deprecated=True)
 app.include_router(simulation_router, prefix="/api/v1/simulation", tags=["模拟判断"])
 app.include_router(decision_router, prefix="/api/v1/decision", tags=["决策辅助"])
 app.include_router(chat_router, prefix="/api/v1/chat", tags=["智能对话"])

@@ -32,7 +32,6 @@ class PositionRequest(StockQuery):
 
 
 class ReportRequest(BaseModel):
-    model_config=ConfigDict(str_strip_whitespace=True)
     symbol: str = Field(default='',max_length=24)
     content: str = Field(min_length=20,max_length=50000)
     source: str = Field(default='用户提供研报文本',min_length=1,max_length=200)
