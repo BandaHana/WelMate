@@ -17,6 +17,10 @@ async def lifespan(app):
     from .seed_knowledge import ensure_seeded
     from .modules.learning.knowledge import get_counts
     ensure_seeded()
+    from .database import SessionLocal
+    from .modules.simulation.service import ensure_cases
+    with SessionLocal() as db:
+        ensure_cases(db)
     if not get_counts()["knowledge_card"]:
         raise RuntimeError("知识库为空，后端无法启动")
     yield

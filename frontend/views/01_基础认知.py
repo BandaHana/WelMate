@@ -150,7 +150,21 @@ try:
     themes = httpx.get(f"{LEARNING_API}/themes", timeout=5).json()["themes"]
 except Exception:
     themes = []
+_review = st.session_state.pop('review_theme', None)
+if _review in themes:
+    st.session_state.learning_theme = _review
 st.selectbox("学习主题", ["全部"] + themes, key="learning_theme")
+st.caption('优先推荐未学、近期未展示且适合当前等级的内容；近期案例薄弱主题优先。')
+if _review:
+    try:
+        related = httpx.get(f'{LEARNING_API}/related',params={'theme':_review,'level':_user_level or ''},timeout=5)
+        related.raise_for_status()
+        cards = related.json()['cards']
+        if cards:
+            st.session_state.chat_history = [('assistant', cards[0])]
+            _reset_quiz_visibility()
+    except Exception:
+        st.warning('相关知识暂时无法加载，可用主题筛选或关键词继续学习。')
 _signature = (_user_level, st.session_state.learning_theme)
 if st.session_state.get("recommend_signature") != _signature:
     st.session_state.recommend_topics = []

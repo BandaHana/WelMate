@@ -49,6 +49,8 @@ class UITests(unittest.TestCase):
             button=next(b for b in at.button if b.label=='提交判断')
             self.assertFalse(button.disabled)
             at.radio[0].set_value({'key':'A','label':'资产价格下跌且短期用钱，可能被迫在不利时点卖出'})
+            at.radio[1].set_value(at.radio[1].options[0])
+            at.radio[2].set_value(at.radio[2].options[0])
             button.click().run(timeout=15)
             self.assertTrue(any('本次得分 10' in x.value for x in at.success))
             self.assertEqual(at.metric[0].value,'1')

@@ -76,7 +76,9 @@ def recommend_topics(count: int = Query(3, ge=0, le=30), theme: str = "", level:
     """返回 N 个推荐学习话题（从知识卡片库采样，可按主题筛选）"""
     cards = get_cards()
     learned = [r.card_id for r in db.query(LearningProgress).filter_by(learner_id=learner).all()]
-    selected = select_cards(cards, count, level, theme, exclude.split(','), learned)
+    from ..simulation.service import statistics
+    weak = [r['theme'] for r in statistics(db,learner)['review_topics']]
+    selected = select_cards(cards, count, level, theme, exclude.split(','), learned, weak)
     topics = [TopicResponse(**render_card(c)) for c in selected]
 
     # 兜底：知识库为空(文件缺失/全坏)时也给出可读提示，而非空列表
@@ -93,7 +95,13 @@ def recommend_topics(count: int = Query(3, ge=0, le=30), theme: str = "", level:
 @router.get("/themes")
 def themes():
     from .knowledge import get_theme_options
-    return {"themes": sorted(get_theme_options())}
+    from .topics import TOPICS
+    return {"themes": sorted(set(get_theme_options()) | set(TOPICS))}
+
+
+@router.get('/related')
+def related(theme: str, level: Level = ''):
+    return {'cards': [render_card(c) for c in select_cards(get_cards(),6,level,theme)]}
 
 
 @router.get("/progress")

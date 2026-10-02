@@ -7,16 +7,18 @@ class SimulationTests(unittest.TestCase):
     def test_public_cases_hide_all_answers(self):
         with TestClient(app) as c:
             cases=c.get('/api/v1/simulation/cases').json()
-            self.assertEqual(len(cases),3)
+            self.assertGreaterEqual(sum(case['historical'] for case in cases),10)
             for case in cases:
                 self.assertNotIn('answer',case);self.assertNotIn('explanation',case)
                 detail=c.get(f"/api/v1/simulation/cases/{case['id']}").json()
                 self.assertNotIn('answer',detail);self.assertNotIn('explanation',detail)
+                for field in ('fact_answer','reason_answer','outcome','outcome_sources'):
+                    self.assertNotIn(field,detail)
             self.assertEqual(c.get('/api/v1/simulation/cases/99').status_code,404)
 
     def test_grading_idempotency_isolation_and_persistence(self):
         a,b={'X-Learner-Id':str(uuid4())},{'X-Learner-Id':str(uuid4())}
-        payload=dict(case_id=3,choice='B',attempt_id=str(uuid4()))
+        payload=dict(case_id=3,choice='B',fact_choice='A',reason_choice='A',attempt_id=str(uuid4()))
         with TestClient(app) as c:
             for _ in range(2):
                 r=c.post('/api/v1/simulation/answer',json=payload,headers=a).json()
@@ -26,3 +28,25 @@ class SimulationTests(unittest.TestCase):
             self.assertEqual(c.post('/api/v1/simulation/answer',json={**payload,'choice':'D','attempt_id':str(uuid4())},headers=a).status_code,400)
         with TestClient(app) as c:
             self.assertEqual(c.get('/api/v1/simulation/history',headers=a).json()['total_attempts'],1)
+
+    def test_partial_scores_recent_review_and_snapshot(self):
+        from backend.database import SessionLocal
+        from backend.models import SimulationCase
+        a={'X-Learner-Id':str(uuid4())}
+        with TestClient(app) as c:
+            payload=dict(case_id=1,choice='A',fact_choice='B',reason_choice='C',attempt_id=str(uuid4()))
+            feedback=c.post('/api/v1/simulation/answer',json=payload,headers=a).json()
+            self.assertEqual(feedback['score'],4)
+            self.assertEqual([p['score'] for p in feedback['scores']],[4,0,0])
+            history=c.get('/api/v1/simulation/history',headers=a).json()
+            self.assertEqual(history['review_topics'][0]['theme'],'风险与配置')
+            self.assertTrue(c.get('/api/v1/learning/related?theme=风险与配置').json()['cards'])
+            with SessionLocal() as db:
+                row=db.get(SimulationCase,1)
+                row.content={**row.content,'explanation':'未来修订'};db.commit()
+            replay=c.post('/api/v1/simulation/answer',json=payload,headers=a).json()
+            self.assertEqual(replay['explanation'],feedback['explanation'])
+            self.assertEqual(c.get(f"/api/v1/simulation/attempts/{payload['attempt_id']}",headers={'X-Learner-Id':str(uuid4())}).status_code,404)
+            for _ in range(10):
+                c.post('/api/v1/simulation/answer',json={**payload,'fact_choice':'A','reason_choice':'A','attempt_id':str(uuid4())},headers=a)
+            self.assertEqual(c.get('/api/v1/simulation/history',headers=a).json()['review_topics'],[])

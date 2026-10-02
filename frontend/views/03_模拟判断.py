@@ -1,55 +1,80 @@
-"""Historical risk exercises and personal practice history."""
+"""Historical prompts, separate scoring and topic review."""
 import streamlit as st
 from uuid import uuid4
 from frontend import api_client as api
 from frontend.config import api_url
+from frontend.pathways import topic_links
 
 URL = api_url('simulation')
 st.title('模拟案例判断')
-st.caption('根据案例中的已知条件判断风险；历史结果不代表未来收益。')
+st.caption('仅依据判断时点已公开的材料和题目条件作答；后续资料在提交后显示。')
 try:
-    response = api.get(f'{URL}/cases',timeout=10)
-    response.raise_for_status()
+    response = api.get(f'{URL}/cases',timeout=10); response.raise_for_status()
     cases = response.json()
 except Exception:
     st.error('案例加载失败，请刷新重试。'); st.stop()
 if not cases:
     st.info('暂无可用案例。'); st.stop()
-case = st.selectbox('选择案例',cases,format_func=lambda c:c['title'])
-key = f"case_{case['id']}"
-state = st.session_state.setdefault(key, {'attempt_id':str(uuid4()),'feedback':None})
-st.markdown(case['background'])
-st.write(case['question'])
-with st.form(f'{key}_form'):
-    option = st.radio('你的判断',case['options'],format_func=lambda o:f"{o['key']}. {o['label']}",index=None,disabled=state['feedback'] is not None)
-    send = st.form_submit_button('提交判断',disabled=state['feedback'] is not None)
-if send and option is None:
-    st.warning("请先选择一个选项。")
-if send and option is not None:
-    try:
-        response=api.post(f'{URL}/answer',json={'case_id':case['id'],'choice':option['key'],'attempt_id':state['attempt_id']},timeout=10)
-        response.raise_for_status()
-        state['feedback']=response.json()
-        st.rerun()
-    except Exception:
-        st.error('提交失败，请重试；同一次作答不会重复计分。')
-if state['feedback']:
-    feedback=state['feedback']
-    (st.success if feedback['correct'] else st.warning)(f"本次得分 {feedback['score']} · 正确选项 {feedback['correct_letter']}")
-    st.markdown(feedback['explanation'])
-    if st.button('再练一次'):
-        st.session_state[key]={'attempt_id':str(uuid4()),'feedback':None}
-        st.rerun()
-for source in case.get('sources',[]):
-    st.link_button(source['title'],source['url'])
+themes = ['全部'] + sorted({c['theme'] for c in cases})
+hint = st.session_state.pop('case_theme', None)
+if hint in themes:
+    st.session_state.case_theme_filter = hint
+theme = st.selectbox('案例主题',themes,key='case_theme_filter')
+difficulty = st.selectbox('案例难度',['全部']+sorted({c['difficulty'] for c in cases}))
+filtered = [c for c in cases if (theme=='全部' or c['theme']==theme) and (difficulty=='全部' or c['difficulty']==difficulty)]
+if filtered:
+    case = st.selectbox('选择案例',filtered,format_func=lambda c:c['title'])
+    key = f"case_{case['id']}"
+    state = st.session_state.setdefault(key, {'attempt_id':str(uuid4()),'feedback':None})
+    st.caption(f"判断日期：{case['decision_at']} · {case['difficulty']} · {'历史资料练习' if case['historical'] else '教学假设'}")
+    st.markdown(case['background'])
+    st.info(case['known_information'])
+    for s in case['sources']:
+        st.link_button(f"{s['title']}（{s['published']}）",s['url'])
+    st.caption('评分：判断 4 分、事实识别 3 分、判断依据与风险意识 3 分。')
+    with st.form(f'{key}_form'):
+        disabled = state['feedback'] is not None
+        choice = st.radio(case['question'],case['options'],format_func=lambda o:f"{o['key']}. {o['label']}",index=None,disabled=disabled)
+        fact = st.radio(case['fact_question'],case['fact_options'],format_func=lambda o:f"{o['key']}. {o['label']}",index=None,disabled=disabled)
+        reason = st.radio(case['reason_question'],case['reason_options'],format_func=lambda o:f"{o['key']}. {o['label']}",index=None,disabled=disabled)
+        send = st.form_submit_button('提交判断',disabled=disabled)
+    if send:
+        if any(x is None for x in (choice,fact,reason)):
+            st.warning('请完成判断、事实识别和主要依据三项选择。')
+        else:
+            try:
+                response=api.post(f'{URL}/answer',json=dict(case_id=case['id'],choice=choice['key'],fact_choice=fact['key'],reason_choice=reason['key'],attempt_id=state['attempt_id']),timeout=10)
+                response.raise_for_status(); state['feedback']=response.json(); st.rerun()
+            except Exception:
+                st.error('提交失败，请重试；同一次作答不会重复计分。')
+    if state['feedback']:
+        f=state['feedback']
+        (st.success if f['correct'] else st.warning)(f"本次得分 {f['score']} / 10")
+        st.dataframe(f['scores'],hide_index=True)
+        st.write(f['explanation'])
+        st.subheader('提交后复盘')
+        st.write(f['outcome']); st.caption(f['alternative'])
+        for s in f['outcome_sources']: st.link_button(f"{s['title']}（{s['published']}）",s['url'])
+        topic_links(case['theme'],key)
+        if st.button('再练一次'):
+            st.session_state[key]={'attempt_id':str(uuid4()),'feedback':None}; st.rerun()
+else:
+    st.info('这个主题与难度组合暂无案例，可调整筛选条件。')
 st.divider()
 st.subheader('我的练习记录')
 try:
-    response=api.get(f'{URL}/history',timeout=10);response.raise_for_status()
+    response=api.get(f'{URL}/history',timeout=10); response.raise_for_status()
     history=response.json()
     a,b=st.columns(2)
-    a.metric('作答次数',history['total_attempts']);b.metric('正确率',f"{history['correct_rate']}%")
+    a.metric('作答次数',history['total_attempts']);b.metric('满分率',f"{history['correct_rate']}%")
     if history['recent']:
-        st.dataframe(history['recent'],hide_index=True)
+        st.dataframe([{k:v for k,v in r.items() if k not in ('scores','attempt_id')} for r in history['recent']],hide_index=True)
+        selected=st.selectbox('回看一条记录',history['recent'],format_func=lambda r:f"{r['title']} · {r['score']} 分 · {r['created_at']}")
+        if st.button('查看记录解析'):
+            result=api.get(f"{URL}/attempts/{selected['attempt_id']}",timeout=10);result.raise_for_status()
+            st.write(result.json().get('explanation'));st.dataframe(result.json().get('scores',[]),hide_index=True)
+    for i,review in enumerate(history['review_topics']):
+        st.markdown(f"**建议复习：{review['theme']}** · {review['reason']}")
+        topic_links(review['theme'],f'review_{i}')
 except Exception:
     st.caption('记录暂时无法加载，请刷新重试。')

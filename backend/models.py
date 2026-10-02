@@ -113,3 +113,16 @@ class SimulatedPosition(Base):
     source = Column(String, nullable=False)
     as_of = Column(String, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utc_now)
+
+
+class SimulationCase(Base):
+    __tablename__ = 'simulation_case'
+    id = Column(Integer, primary_key=True)
+    content = Column(JSON, nullable=False)
+
+
+class SimulationFeedback(Base):
+    """Immutable feedback snapshot; old attempts are kept intact."""
+    __tablename__ = 'simulation_feedback'
+    attempt_id = Column(String, primary_key=True)
+    content = Column(JSON, nullable=False)
