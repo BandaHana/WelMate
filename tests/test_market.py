@@ -81,3 +81,8 @@ class MarketTests(unittest.TestCase):
         with patch.dict('os.environ',{'TUSHARE_TOKEN':'secret'}), patch('httpx.post',return_value=httpx.Response(200,json={'code':2002,'msg':'secret details'},request=httpx.Request('POST','https://api.tushare.pro'))):
             with self.assertRaises(market.DataUnavailable) as e:market.api_request('daily',{},'close')
             self.assertNotIn('secret',str(e.exception))
+        for status,body in [(429,{}),(200,{'code':-2001,'msg':'每分钟最多访问 100 次 secret'})]:
+            with patch.dict('os.environ',{'TUSHARE_TOKEN':'secret'}), patch('httpx.post',return_value=httpx.Response(status,json=body,request=httpx.Request('POST','https://api.tushare.pro'))):
+                with self.assertRaises(market.DataUnavailable) as e:market.api_request('daily',{},'close')
+                self.assertEqual(e.exception.kind,'rate_limited')
+                self.assertNotIn('secret',str(e.exception))

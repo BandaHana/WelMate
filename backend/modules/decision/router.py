@@ -1,4 +1,4 @@
-"""Report evidence, user-supplied metrics and persistent simulated positions."""
+"""Dated stock data, local watchlists and report/metric evidence."""
 from datetime import date
 from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException

@@ -53,6 +53,29 @@ class UITests(unittest.TestCase):
     def test_decision_page_renders(self):
         self.run_page('views/04_决策辅助.py')
 
+    def test_watchlist_form_saves_without_external_calls(self):
+        def action(at):
+            with patch('backend.modules.decision.market.api_request') as external:
+                next(t for t in at.text_input if t.label=='关注代码').set_value('600519')
+                next(t for t in at.text_input if t.label=='关注名称').set_value('本地关注')
+                next(b for b in at.button if b.label=='添加关注').click().run(timeout=15)
+                self.assertTrue(any(s.label=='选择关注标的' for s in at.selectbox))
+                external.assert_not_called()
+                from backend.modules.decision.market import DataUnavailable
+                external.side_effect=DataUnavailable('not_configured','尚未配置 TUSHARE_TOKEN')
+                next(b for b in at.button if b.label=='查看关注标的资料').click().run(timeout=15)
+                self.assertEqual(at.session_state['stock_result']['symbol'],'600519.SH')
+                self.assertTrue(any('尚未配置' in x.value for x in at.info))
+        self.run_page('views/04_决策辅助.py',action)
+
+    def test_knowledge_alias_form_returns_sourced_content(self):
+        def action(at):
+            next(t for t in at.text_input if t.label=='输入你感兴趣的理财知识点').set_value('利滚利')
+            next(b for b in at.button if b.key=='FormSubmitter:kb_search_form-发送').click().run(timeout=15)
+            self.assertTrue(any('复利' in x.value for x in at.markdown))
+            self.assertTrue(any('理论出处' in x.value for x in at.caption))
+        self.run_page(None,action)
+
     def test_simulation_form_can_submit_after_selection(self):
         def action(at):
             button=next(b for b in at.button if b.label=='提交判断')

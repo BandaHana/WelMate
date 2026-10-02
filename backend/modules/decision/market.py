@@ -44,8 +44,10 @@ def api_request(api_name, params, fields):
             raise DataUnavailable('rate_limited','数据服务限流，请稍后再试。')
         r.raise_for_status(); value=r.json()
         if value.get('code')!=0:
-            kind='permission_denied' if value.get('code')==2002 else 'provider_error'
-            raise DataUnavailable(kind,'数据服务拒绝请求，请检查 Token 权限、额度和接口状态。')
+            rate=any(word in str(value.get('msg','')).lower() for word in ('最多访问','频次','访问频率','too many','rate limit'))
+            kind='rate_limited' if rate else 'permission_denied' if value.get('code')==2002 else 'provider_error'
+            message='数据服务限流，请稍后再试。' if rate else '数据服务拒绝请求，请检查 Token 权限、额度和接口状态。'
+            raise DataUnavailable(kind,message)
         data=value['data']
         return [dict(zip(data['fields'],row)) for row in data['items']]
     except DataUnavailable:

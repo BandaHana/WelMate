@@ -1,4 +1,4 @@
-"""Report evidence, metric checks and a local simulated portfolio."""
+"""Report evidence, metric checks and persistent local stock watchlists."""
 import json
 from datetime import date
 import streamlit as st
@@ -41,14 +41,14 @@ with report_tab:
             st.dataframe(result['evidence'],hide_index=True)
         with st.expander('原文数字与上下文'):
             st.dataframe(result.get('numbers',[]),hide_index=True)
-            st.caption('仅识别原文数字与单位；报告期和财务含义仍需结合上下文核对。')
+            st.caption('最多展示前 100 个原文数字与单位；报告期和财务含义仍需结合上下文核对。')
         st.caption(result['method']+' · '+result['source'])
         st.info(result['suggestion'])
 with metrics_tab:
     st.caption('使用你录入或导入的数据进行核对；价格和指标不会自动刷新。')
     with st.form('metrics_form'):
-        symbol=st.text_input('标的代码',value='DEMO')
-        name=st.text_input('标的名称',value='教学示例')
+        symbol=st.text_input('标的代码',value='')
+        name=st.text_input('标的名称',value='',key='manual_stock_name')
         source=st.text_input('数据来源',value='用户手工录入')
         as_of=st.date_input('数据日期',value=date.today())
         imported=st.file_uploader('导入指标 JSON（可选）',type=['json'],help='字段：symbol、name、source、as_of、price、change_pct、pe、industry_pe、roe、debt_ratio、shares')
@@ -80,7 +80,7 @@ with watch_tab:
     st.caption('关注列表只保存标的与查看记录，可以离线使用。')
     with st.form('watch_form'):
         code=st.text_input('关注代码',placeholder='600519 或 000001.SZ')
-        label=st.text_input('标的名称')
+        label=st.text_input('关注名称')
         save=st.form_submit_button('添加关注')
     if save:
         try:
@@ -98,6 +98,10 @@ with watch_tab:
                 st.session_state.stock_result=response.json();st.rerun()
             if st.button('移除关注'):
                 response=api.delete(f"{URL}/watchlist/{selected['symbol']}",timeout=10);response.raise_for_status();st.rerun()
+            loaded=st.session_state.get('stock_result',{})
+            if loaded.get('symbol')==selected['symbol']:
+                st.info(loaded['message'])
+                st.caption('打开「股票资料查询」页签查看已加载的资料与来源。')
         else:st.info('暂无关注标的。')
         with st.expander('最近查看记录'):
             st.dataframe(watch['recent_views'],hide_index=True)
