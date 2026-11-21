@@ -6,6 +6,11 @@ from backend.services.retrieval import retrieve
 
 
 class ChatTests(unittest.TestCase):
+    def test_retrieve_expands_financial_abbreviation(self):
+        with TestClient(app):
+            documents = retrieve('IRR')
+        self.assertTrue(any(d['id'] == 'INV-ch10-01' and '内部收益率' in d['text'] for d in documents))
+
     def test_rag_context_and_provenance(self):
         with TestClient(app) as c, patch('backend.services.llm.complete',return_value='复利说明 [1]') as complete:
             r = c.post('/api/v1/chat/advice',json={'message':'复利','level':'L1','history':[{'role':'user','content':'解释储蓄'}]}).json()

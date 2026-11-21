@@ -14,13 +14,16 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
+from sqlalchemy.orm import Session, aliased
+
 from ...database import SessionLocal
 from ...models import BLayerInsight, KnowledgeCard, QAPair, RAGChunk
+from ...services.lexical import alias_terms, tokens
 
 
 # ── ORM 行 → 原始记录 dict（结构与 JSONL 源一致，供 render/search 使用）──
 
-def _card_to_record(row: KnowledgeCard) -> Dict[str, Any]:
+def _card_to_record(row: KnowledgeCard, prev_title: str | None, next_title: str | None) -> Dict[str, Any]:
     return {
         "type": "knowledge_card",
         "id": row.id,
@@ -34,7 +37,9 @@ def _card_to_record(row: KnowledgeCard) -> Dict[str, Any]:
         "common_misconception": row.common_misconception,
         "quiz": row.quiz,
         "prev": row.prev,
+        "prev_title": prev_title,
         "next": row.next,
+        "next_title": next_title,
         "official_override": row.official_override,
         "difficulty": row.difficulty,
     }
@@ -82,10 +87,29 @@ def _bl_to_record(row: BLayerInsight) -> Dict[str, Any]:
 
 # ── 查询 ──
 
+def _cards_with_neighbor_titles(db: Session):
+    previous_card = aliased(KnowledgeCard)
+    next_card = aliased(KnowledgeCard)
+    return (
+        db.query(KnowledgeCard, previous_card.title, next_card.title)
+        .outerjoin(previous_card, KnowledgeCard.prev == previous_card.id)
+        .outerjoin(next_card, KnowledgeCard.next == next_card.id)
+    )
+
+
 def get_cards() -> List[Dict[str, Any]]:
     """所有知识卡片"""
     with SessionLocal() as db:
-        return [_card_to_record(r) for r in db.query(KnowledgeCard).all()]
+        return [
+            _card_to_record(card, prev_title, next_title)
+            for card, prev_title, next_title in _cards_with_neighbor_titles(db).all()
+        ]
+
+
+def get_card(card_id: str, db: Session) -> Dict[str, Any] | None:
+    """按稳定 ID 查询单张知识卡片。"""
+    row = _cards_with_neighbor_titles(db).filter(KnowledgeCard.id == card_id).one_or_none()
+    return _card_to_record(*row) if row is not None else None
 
 
 def get_qa_pairs() -> List[Dict[str, Any]]:
@@ -163,6 +187,10 @@ def render_card(card: Dict[str, Any]) -> Dict[str, Any]:
         "quiz_answer": quiz_answer,
         "quiz_explanation": quiz_explanation,
         "theory_source": theory_source,
+        "prev_id": card.get("prev") or "",
+        "prev_title": card.get("prev_title") or "",
+        "next_id": card.get("next") or "",
+        "next_title": card.get("next_title") or "",
     }
 
 
@@ -193,10 +221,12 @@ def search(keyword: str) -> List[Dict[str, Any]]:
     if not kw:
         return []
 
+    cards = get_cards()
+    qa_pairs = get_qa_pairs()
     scored = []
 
     # 卡片：按 title > plain_definition > detail 匹配度打分
-    for c in get_cards():
+    for c in cards:
         score = 0
         haystack = {
             "t": (c.get("title") or "").lower(),
@@ -213,21 +243,32 @@ def search(keyword: str) -> List[Dict[str, Any]]:
             scored.append((score, render_card(c)))
 
     # 问答对：问题 / 换说法 命中
-    for q in get_qa_pairs():
-        q_steam = " ".join(
+    for q in qa_pairs:
+        question_text = " ".join(
             [q.get("question", "")] + list(q.get("question_variants", []))
         ).lower()
-        if kw in q_steam:
+        if kw in question_text:
             scored.append((25, render_qa(q)))
 
-    from ...services.lexical import tokens
-    query=tokens(kw)
-    existing={r['id'] for _,r in scored}
-    for item,render,title_key,body_key in [(c,render_card,'title','plain_definition') for c in get_cards()] + [(q,render_qa,'question','answer') for q in get_qa_pairs()]:
-        if item['id'] in existing:continue
-        title=tokens(item.get(title_key,''));body=tokens(item.get(body_key,''))
-        score=len(query & title)*4+len(query & body)
-        if score>=4:
-            scored.append((score,render(item)))
+    query = tokens(kw)
+    aliases = alias_terms(kw)
+    existing = {result['id'] for _, result in scored}
+    for records, render, title_key, body_key, alias_fields in (
+        (cards, render_card, 'title', 'plain_definition', ('plain_definition', 'detail', 'domestic_mapping')),
+        (qa_pairs, render_qa, 'question', 'answer', ('answer',)),
+    ):
+        for item in records:
+            if item['id'] in existing:
+                continue
+            title = tokens(item.get(title_key, ''))
+            body = tokens(item.get(body_key, ''))
+            score = len(query & title) * 4 + len(query & body)
+            if aliases:
+                # 完整术语命中也算作证据，包括卡片详解及国内实践对照。
+                alias_text = '\n'.join(item.get(field) or '' for field in alias_fields).lower()
+                if any(term in alias_text for term in aliases):
+                    score += 10
+            if score >= 4:
+                scored.append((score, render(item)))
     scored.sort(key=lambda x: x[0], reverse=True)
     return [item for _, item in scored]

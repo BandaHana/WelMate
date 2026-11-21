@@ -8,6 +8,10 @@ from frontend.pathways import topic_links
 URL = api_url('simulation')
 
 
+def reset_case_difficulty():
+    st.session_state.case_difficulty_filter = '全部'
+
+
 def show_feedback(feedback, show_prompt=False, key='current_feedback'):
     if show_prompt and feedback.get('known_information'):
         with st.expander('作答时的资料'):
@@ -45,8 +49,9 @@ themes = ['全部'] + sorted({c['theme'] for c in cases})
 hint = st.session_state.pop('case_theme', None)
 if hint in themes:
     st.session_state.case_theme_filter = hint
+    reset_case_difficulty()
 theme = st.selectbox('案例主题',themes,key='case_theme_filter')
-difficulty = st.selectbox('案例难度',['全部']+sorted({c['difficulty'] for c in cases}))
+difficulty = st.selectbox('案例难度', ['全部'] + sorted({c['difficulty'] for c in cases}), key='case_difficulty_filter')
 filtered = [c for c in cases if (theme=='全部' or c['theme']==theme) and (difficulty=='全部' or c['difficulty']==difficulty)]
 if filtered:
     case = st.selectbox('选择案例',filtered,format_func=lambda c:c['title'])
@@ -82,6 +87,7 @@ if filtered:
             st.session_state[key]={'attempt_id':str(uuid4()),'feedback':None}; st.rerun()
 else:
     st.info('这个主题与难度组合暂无案例，可调整筛选条件。')
+    st.button('重置难度为全部', on_click=reset_case_difficulty)
 st.divider()
 st.subheader('我的练习记录')
 try:

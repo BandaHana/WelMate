@@ -84,11 +84,25 @@ enrich(CASES[2], theme='衍生品', difficulty='L2', decision_at='教学假设�
        outcome_source=source('计算依据：题目给定数值','https://www.sec.gov/files/investor/alerts/ib_marginaccounts.pdf','机制参考'))
 
 
-def add_case(id, title, year, theme, difficulty, decision_at, known, question, choices, answer, fact, explanation, known_source, outcome, outcome_source):
+def _options(choices):
+    return [dict(key=key, label=label) for key, label in zip('ABC', choices)]
+
+
+def add_case(
+    id, title, year, theme, difficulty, decision_at, known, question, choices, answer,
+    fact, explanation, known_source, outcome, outcome_source,
+    *, fact_distractors=None, reason_choices=None, alternative=None, checked_at=None,
+):
     case=dict(id=id,title=title,year=year,background=known,question=question,
-              options=[dict(key=k,label=v) for k,v in zip('ABC',choices)],answer=answer,explanation=explanation)
+              options=_options(choices),answer=answer,explanation=explanation)
     enrich(case,theme=theme,difficulty=difficulty,decision_at=decision_at,known=known,fact=fact,
            known_source=known_source,outcome=outcome,outcome_source=outcome_source)
+    if fact_distractors is not None:
+        case['fact_options'] = _options((fact, *fact_distractors))
+    if reason_choices is not None:
+        case['reason_options'] = _options(reason_choices)
+    case['alternative'] = alternative or case['alternative']
+    case['checked_at'] = checked_at or case['checked_at']
     CASES.append(case)
 
 
@@ -164,6 +178,71 @@ add_case(11,'2024 年退市制度 — 单一指标与风险误读',2024,'股票'
  source('上交所转载：严格执行退市制度意见','https://www.sse.com.cn/home/component/news/c/c_20240412_10753177.shtml','2024-04-12'),
  '12 月监管答问提醒，不能仅凭个别财务指标推断退市，ST 与 *ST 也有区别；这是后续解释资料。',
  source('上交所转载：退市信息误读答问','https://www.sse.com.cn/home/component/news/c/c_20241224_10767119.shtml','2024-12-23'))
+
+add_case(
+    id=12, title='财务报表核对 — 净利润增长与经营现金流转负', year=None,
+    theme='财务', difficulty='L2.5', decision_at='教学假设（无历史判断日期）',
+    known=(
+        '假设甲公司合并报表显示，上年净利润为 800 万元，经营活动现金流量净额为 700 万元。'
+        '本年两项数据分别为 1,200 万元和负 200 万元。本年附注列示折旧 200 万元、'
+        '经营性应收项目增加 1,600 万元，其他调节项合计为零。'
+    ),
+    question='仅凭这两期报表，如何判断公司的利润和经营收现情况？',
+    choices=[
+        '净利润增长，但经营现金流量净额由正转负，应核对附注并追踪应收款回收情况',
+        '净利润增长，足以确认本年的销售回款也同步改善',
+        '经营现金流量净额为负，说明本年利润表实际应该列报亏损',
+    ],
+    answer='A',
+    fact='净利润同比增加 400 万元，经营活动现金流量净额同比减少 900 万元',
+    fact_distractors=('净利润同比增加 400 万元，经营活动现金流量净额同比减少 200 万元',
+                      '净利润同比增加 900 万元，经营活动现金流量净额同比减少 400 万元'),
+    reason_choices=(
+        '折旧减少利润但当期不付现，应加回。经营性应收增加占用现金，应扣减',
+        '折旧当期要付现，应扣减。经营性应收增加代表收到了现金，应加回',
+        '折旧和经营性应收都已反映在净利润中，核对经营现金时两项都无需调整',
+    ),
+    explanation='利润表与现金流量表的计量口径不同。同一期间利润增长、经营现金净额下降，提示需要核对利润如何转化为现金，并结合附注排查回款变化。',
+    known_source=source('上交所投教：《读懂上市公司定期报告》问答手册',
+                        'https://edu.sse.com.cn/attention/c/5699160.shtml', '2022-03-16'),
+    outcome='按题设附注复算，1,200 ＋ 200 − 1,600 ＝ −200 万元，与报表列示的经营活动现金流量净额一致。',
+    outcome_source=source('财政部：《企业会计准则第31号——现金流量表》第十六条',
+                          'https://kjs.mof.gov.cn/zt/kjzzss/kuaijizhunzeshishi/200806/t20080618_46250.htm', '2006-03-09'),
+    alternative='进一步查看应收款账龄、信用政策和期后回款，判断差异是否来自正常账期或回款恶化。',
+    checked_at='2026-11-21',
+)
+
+add_case(
+    id=13, title='医疗保险 — 看清等待期和免责条款', year=None,
+    theme='保险', difficulty='L1', decision_at='教学假设（无历史判断日期）',
+    known=(
+        '小林想为住院费用增加保障，同时保留应急储蓄。某一年期医疗险约定，自保单生效起有 30 天等待期，'
+        '等待期内首次因病住院的费用不予赔付。条款另将美容整形费用列为免责，宣传页只写了「保单生效即有保障」。'
+        '假设小林在保单生效后的第 20 天首次因病住院。'
+    ),
+    question='按题设条款，这份医疗险会报销小林第 20 天的疾病住院费用吗？',
+    choices=[
+        '不会，这次住院发生在疾病等待期内',
+        '会，保单生效后发生的疾病住院都在保障范围内',
+        '会，只要等第 30 天过后再报案就能赔付',
+    ],
+    answer='A',
+    fact='题中约定从保单生效起计算 30 天疾病等待期',
+    fact_distractors=('题中约定从出院之日起计算 30 天等待期', '题中把美容整形列入了保障范围'),
+    reason_choices=(
+        '能否赔付要按合同核对保障范围、等待期和免责情形',
+        '能否赔付只需看保费交了多少',
+        '能否赔付以宣传页有没有提到限制为准',
+    ),
+    explanation='按题设，保单生效后仍有疾病等待期，改在等待期结束后报案也不会改变住院的发生日期。应急储蓄可用于支付保单暂时无法覆盖的费用。',
+    known_source=source('金融监管总局河北监管局：关于防范保险理赔风险的提示',
+                        'https://www.nfra.gov.cn/branch/hebei/view/pages/common/ItemDetail.html?docId=1140864&itemId=1820', '2023-12-14'),
+    outcome='按同一假设，即使小林在第 40 天做美容整形，过了等待期也仍适用美容整形的免责条款。',
+    outcome_source=source('国家金融监督管理总局：《保险销售行为管理办法》第二十五、二十六条',
+                          'https://www.nfra.gov.cn/cn/view/pages/rulesDetail.html?docId=1129945', '2023-09-20'),
+    alternative='投保前请销售方说明保障对象和关键限制，再根据保障缺口与近期用款需要分别安排保险与应急储蓄。',
+    checked_at='2026-11-21',
+)
 
 # Vary option positions without changing their meaning or historical cutoff.
 for case in CASES[3:]:

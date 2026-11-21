@@ -25,6 +25,27 @@ def _reset_quiz_visibility():
         if key.startswith("quiz_visible_"):
             del st.session_state[key]
 
+
+def _show_knowledge(data, user_message=None):
+    _reset_quiz_visibility()
+    history = [("user", user_message)] if user_message else []
+    st.session_state.chat_history = history + [("assistant", data)]
+
+
+def _open_card(card_id):
+    try:
+        response = httpx.get(f"{LEARNING_API}/cards/{card_id}", timeout=5)
+        if response.status_code == 404:
+            st.warning("知识卡片已不在当前知识库中。")
+            return
+        response.raise_for_status()
+        data = response.json()
+    except Exception:
+        st.error("知识卡片加载失败，请重试。")
+        return
+    _show_knowledge(data)
+    st.rerun()
+
 # ═══════════ 顶部：标题（左） + AI 智能问答（右，搜索框样式，对话后展开） ═══════════
 top_left, top_right = st.columns([1, 1], gap="medium")
 
@@ -161,8 +182,7 @@ if _review:
         related.raise_for_status()
         cards = related.json()['cards']
         if cards:
-            st.session_state.chat_history = [('assistant', cards[0])]
-            _reset_quiz_visibility()
+            _show_knowledge(cards[0])
     except Exception:
         st.warning('相关知识暂时无法加载，可用主题筛选或关键词继续学习。')
 _signature = (_user_level, st.session_state.learning_theme)
@@ -206,35 +226,7 @@ for i, topic in enumerate(recommend_topics):
     with cols[i]:
         with st.container(border=True):
             if st.button(topic["title"], key=f"rec_{i}", type="tertiary", use_container_width=True):
-                _reset_quiz_visibility()
-                st.session_state.chat_history = [("user", f"我想学习：{topic['title']}")]
-                with st.spinner("加载中……"):
-                    try:
-                        resp = httpx.post(
-                            f"{LEARNING_API}/chat",
-                            json={"message": topic["title"]},
-                            timeout=5,
-                        )
-                        resp.raise_for_status()
-                        data = resp.json()
-                    except Exception as e:
-                        data = {
-                            "title": "请求失败",
-                            "content": f"无法连接后端服务：{e}",
-                        }
-                st.session_state.chat_history.append((
-                    "assistant",
-                    {
-                        "id": data.get("id", ""),
-                        "difficulty": data.get("difficulty", ""),
-                        "title": data.get("title", ""),
-                        "content": data.get("content", ""),
-                        "quiz_question": data.get("quiz_question", ""),
-                        "quiz_answer": data.get("quiz_answer", ""),
-                        "quiz_explanation": data.get("quiz_explanation", ""),
-                        "theory_source": data.get("theory_source", ""),
-                    },
-                ))
+                _show_knowledge(topic, f"我想学习：{topic['title']}")
                 st.rerun()
 
 st.divider()
@@ -251,8 +243,6 @@ with st.form("kb_search_form", border=False):
         send = st.form_submit_button("发送", type="primary", use_container_width=True)
 
 if send and user_input.strip():
-    _reset_quiz_visibility()
-    st.session_state.chat_history = [("user", user_input.strip())]
     with st.spinner("正在查询知识库……"):
         try:
             resp = httpx.get(f'{LEARNING_API}/search',params={'keyword':user_input.strip()},timeout=10)
@@ -263,32 +253,30 @@ if send and user_input.strip():
             data = search_data['results'][0] if search_data['results'] else {'title':'未找到可靠匹配','content':'可尝试下方建议知识点。'}
         except Exception as e:
             data = {"title": "请求失败", "content": f"无法连接后端服务：{e}"}
-    st.session_state.chat_history.append((
-        "assistant",
-        {
-            "id": data.get("id", ""),
-                        "difficulty": data.get("difficulty", ""),
-                        "title": data.get("title", ""),
-            "content": data.get("content", ""),
-            "quiz_question": data.get("quiz_question", ""),
-            "quiz_answer": data.get("quiz_answer", ""),
-            "quiz_explanation": data.get("quiz_explanation", ""),
-            "theory_source": data.get("theory_source", ""),
-        },
-    ))
+    _show_knowledge(data, user_input.strip())
     st.rerun()
 
 for suggestion in st.session_state.get('kb_suggestions',[]):
     if st.button('学习：'+suggestion,key='suggest_'+suggestion):
         result=httpx.post(f'{LEARNING_API}/chat',json={'message':suggestion},timeout=10)
         if result.is_success:
-            st.session_state.chat_history=[('assistant',result.json())]
+            _show_knowledge(result.json())
             st.session_state.kb_suggestions=[];st.rerun()
 results=st.session_state.get('kb_results',[])
 if len(results)>1:
     selected=st.selectbox('其他相关知识',results,format_func=lambda r:r['title'])
     if st.button('阅读选中的知识'):
-        st.session_state.chat_history=[('assistant',selected)];_reset_quiz_visibility();st.rerun()
+        _show_knowledge(selected)
+        st.rerun()
+
+try:
+    response = httpx.get(f"{LEARNING_API}/progress", timeout=5)
+    response.raise_for_status()
+    progress = response.json()
+except Exception:
+    progress = None
+
+learned_card_ids = {record["card_id"] for record in progress["records"]} if progress is not None else set()
 
 # ── 学习记录展示 ──
 for i, (role, payload) in enumerate(st.session_state.chat_history):
@@ -327,33 +315,48 @@ for i, (role, payload) in enumerate(st.session_state.chat_history):
                 if quiz_explanation:
                     st.markdown(f"**解析：** {quiz_explanation}")
 
-        if payload.get("difficulty") and payload.get("id") and st.button("标记已学", key=f"learned_{i}"):
+        card_id = payload.get("id")
+        if card_id in learned_card_ids:
+            st.success("已学习")
+        elif card_id and payload.get("difficulty") and st.button("标记已学", key=f"learned_{i}"):
             try:
-                result = httpx.put(f"{LEARNING_API}/progress/{payload['id']}", timeout=5)
+                result = httpx.put(f"{LEARNING_API}/progress/{card_id}", timeout=5)
                 result.raise_for_status()
-                st.success("已记录学习进度")
             except Exception:
                 st.error("学习记录保存失败，请重试")
+            else:
+                st.rerun()
 
         if theory_source:
             st.caption(f"理论出处：{theory_source}")
         from backend.modules.learning.topics import topic_tags
         from frontend.pathways import topic_links
-        if payload.get('id'):
+        if card_id:
             for tag in topic_tags(title)[:2]:
                 st.caption('继续学习：'+tag)
                 topic_links(tag,f'knowledge_{i}_{tag}')
+
+        if payload.get("prev_id") or payload.get("next_id"):
+            previous, following = st.columns(2)
+            for column, direction, label in ((previous, "prev", "上一节"), (following, "next", "下一节")):
+                neighbor_id = payload.get(f"{direction}_id")
+                neighbor_title = payload.get(f"{direction}_title") or neighbor_id
+                if neighbor_id and column.button(f"{label}：{neighbor_title}", key=f"{direction}_card_{i}"):
+                    _open_card(neighbor_id)
 
 # ── 底部知识来源声明 ──
 st.divider()
 st.caption("知识来源：《个人理财》、《货币经济学》、《西方经济学》等经典教材")
 
 with st.expander("我的学习记录"):
-    try:
-        progress = httpx.get(f"{LEARNING_API}/progress", timeout=5)
-        progress.raise_for_status()
-        st.write(f"已学习 {progress.json()['total']} 个知识点")
-        for record in progress.json()['records'][:20]:
-            st.caption(f"{record['card_id']} · {record['learned_at']}")
-    except Exception:
+    if progress is None:
         st.caption("暂时无法加载学习记录")
+    else:
+        st.write(f"已学习 {progress['total']} 个知识点")
+        for record in progress["records"]:
+            card_id = record["card_id"]
+            title = record.get("title") or card_id
+            difficulty = record.get("difficulty") or "难度未知"
+            if st.button(f"回看：{title}", key=f"review_card_{card_id}"):
+                _open_card(card_id)
+            st.caption(f"{difficulty} · {record['learned_at']}")

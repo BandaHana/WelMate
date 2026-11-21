@@ -1,9 +1,20 @@
 import unittest
 from uuid import uuid4
 from tests.test_api import app, TestClient
+from backend.modules.learning.topics import TOPICS
+from backend.modules.simulation.data import CASES
+from backend.modules.simulation.service import validate_cases
 
 
 class SimulationTests(unittest.TestCase):
+    def test_cases_cover_all_shared_topics_and_difficulties(self):
+        validate_cases(CASES)
+        self.assertEqual({case['theme'] for case in CASES}, set(TOPICS))
+        self.assertEqual({case['difficulty'] for case in CASES}, {'L1', 'L1.5', 'L2', 'L2.5', 'L3'})
+        coverage = {(case['theme'], case['difficulty']) for case in CASES}
+        self.assertIn(('财务', 'L2.5'), coverage)
+        self.assertIn(('保险', 'L1'), coverage)
+
     def test_public_cases_hide_all_answers(self):
         with TestClient(app) as c:
             cases=c.get('/api/v1/simulation/cases').json()
