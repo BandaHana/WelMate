@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from typing import Optional, List
 import random
 
-from .knowledge import get_cards, render_card, render_qa, search
+from .knowledge import get_card, get_cards, render_card, render_qa, search
 from .data import filter_bilibili_videos, get_bilibili_video_by_bvid, get_bilibili_videos
 from .recommendation import select_cards
 from ...identity import learner_id
@@ -42,6 +42,10 @@ class TopicResponse(BaseModel):
     quiz_answer: str = ""
     quiz_explanation: str = ""
     theory_source: str = ""
+    prev_id: str = ""
+    prev_title: str = ""
+    next_id: str = ""
+    next_title: str = ""
     suggestions: List[str] = []
 
 
@@ -110,10 +114,30 @@ def related(theme: str, level: Level = ''):
     return {'cards': [render_card(c) for c in select_cards(get_cards(),6,level,theme)]}
 
 
+@router.get("/cards/{card_id}", response_model=TopicResponse)
+def card_detail(card_id: str, db: Session = Depends(get_db)):
+    card = get_card(card_id, db)
+    if card is None:
+        raise HTTPException(404, "知识卡片不存在")
+    return render_card(card)
+
+
 @router.get("/progress")
 def progress(learner: str = Depends(learner_id), db: Session = Depends(get_db)):
-    rows = db.query(LearningProgress).filter_by(learner_id=learner).order_by(LearningProgress.learned_at.desc()).all()
-    return {"total": len(rows), "records": [{"card_id": r.card_id, "learned_at": r.learned_at} for r in rows]}
+    rows = (
+        db.query(LearningProgress, KnowledgeCard.id, KnowledgeCard.title, KnowledgeCard.module_theme, KnowledgeCard.difficulty)
+        .outerjoin(KnowledgeCard, LearningProgress.card_id == KnowledgeCard.id)
+        .filter(LearningProgress.learner_id == learner)
+        .order_by(LearningProgress.learned_at.desc())
+        .all()
+    )
+    records = []
+    for learned, card_id, title, module_theme, difficulty in rows:
+        record = {"card_id": learned.card_id, "learned_at": learned.learned_at}
+        if card_id is not None:
+            record.update(title=title, module_theme=module_theme, difficulty=difficulty)
+        records.append(record)
+    return {"total": len(records), "records": records}
 
 
 @router.put("/progress/{card_id}")

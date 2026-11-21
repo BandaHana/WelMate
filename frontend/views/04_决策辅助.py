@@ -2,10 +2,67 @@
 import json
 from datetime import date
 import streamlit as st
+from backend.modules.learning.topics import topic_tags
 from frontend import api_client as api
 from frontend.config import api_url
+from frontend.pathways import topic_links
 
 URL=api_url('decision')
+
+
+def show_stock_quote(quote, *, include_volume=False):
+    st.subheader(f"{quote['name']}（{quote['symbol']}）")
+    st.info(quote['message'])
+    st.caption(f"状态：{quote['status']} · 获取方式：{quote['delivery']} · 来源：{quote['source']}")
+    st.link_button('数据源字段说明', quote['source_url'])
+    if quote.get('price') is not None:
+        st.metric(f"{quote['as_of']} 收盘价", quote['price'])
+        st.caption(f"获取时间：{quote.get('fetched_at') or '未知'}")
+        fields = [('change_pct', '该交易日涨跌幅（%）'), ('pe_ttm', '滚动市盈率'), ('pb', '市净率')]
+        if include_volume:
+            fields.extend([
+                ('volume_lots', '成交量（手）'),
+                ('volume_change_pct', '相对前一有数据交易日成交量变化（%）'),
+            ])
+        for field, label in fields:
+            value = quote.get(field)
+            st.write(f"{label}：{value if value is not None else '资料缺失'}")
+        st.caption('涨跌幅以资料中的除权昨收为基准。市盈率和市净率需要结合行业、利润质量与报告口径，亏损时常规 PE 比较不适用。')
+        if include_volume:
+            st.caption('成交量变化只描述量的变化，不证明资金方向。')
+    for warning in quote.get('warnings', []):
+        st.warning(warning)
+
+
+def prefill_metrics(quote):
+    state = st.session_state
+    quote_date = date.fromisoformat(quote['as_of'])
+    if (state.get('metric_symbol'), state.get('metric_as_of')) != (quote['symbol'], quote_date):
+        for field in ('industry_pe', 'roe', 'debt_ratio'):
+            state[f'metric_{field}'] = None
+    state.update(
+        metric_symbol=quote['symbol'],
+        manual_stock_name=quote['name'],
+        metric_source=quote['source'],
+        metric_as_of=quote_date,
+        metric_price=quote['price'],
+        metric_change_pct=quote.get('change_pct'),
+        metric_pe=quote.get('pe_ttm'),
+    )
+    # A previously uploaded JSON would take precedence over the prefilled fields.
+    state.metrics_import_revision = state.get('metrics_import_revision', 0) + 1
+    state.pop('metrics_result', None)
+    state.pop('metrics_payload', None)
+
+
+def show_related_topics(text, key):
+    priority = {'财务': 0, '股票': 1, '风险与配置': 2}
+    topics = sorted(topic_tags(text), key=lambda topic: priority.get(topic, len(priority)))
+    for topic in topics[:2]:
+        st.caption(f'继续学习：{topic}')
+        topic_links(topic, f'{key}_{topic}')
+
+
 st.title('理财决策辅助')
 stock_tab,report_tab,metrics_tab,watch_tab=st.tabs(['股票资料查询','研报文本解析','手工指标核对','关注列表'])
 with report_tab:
@@ -44,14 +101,21 @@ with report_tab:
             st.caption('最多展示前 100 个原文数字与单位；报告期和财务含义仍需结合上下文核对。')
         st.caption(result['method']+' · '+result['source'])
         st.info(result['suggestion'])
+        topic_text = ' '.join([result['summary'], *result['risk_points'], *result['positive_points']])
+        show_related_topics(topic_text, 'report')
 with metrics_tab:
     st.caption('使用你录入或导入的数据进行核对；价格和指标不会自动刷新。')
+    st.session_state.setdefault('metric_source', '用户手工录入')
     with st.form('metrics_form'):
-        symbol=st.text_input('标的代码',value='')
-        name=st.text_input('标的名称',value='',key='manual_stock_name')
-        source=st.text_input('数据来源',value='用户手工录入')
-        as_of=st.date_input('数据日期',value=date.today())
-        imported=st.file_uploader('导入指标 JSON（可选）',type=['json'],help='字段：symbol、name、source、as_of、price、change_pct、pe、industry_pe、roe、debt_ratio、shares')
+        symbol = st.text_input('标的代码', key='metric_symbol')
+        name = st.text_input('标的名称', key='manual_stock_name')
+        source = st.text_input('数据来源', key='metric_source')
+        as_of = st.date_input('数据日期', key='metric_as_of')
+        imported = st.file_uploader(
+            '导入指标 JSON（可选）', type=['json'],
+            key=f"metrics_import_{st.session_state.get('metrics_import_revision', 0)}",
+            help='字段：symbol、name、source、as_of、price、change_pct、pe、industry_pe、roe、debt_ratio、shares',
+        )
         values={}
         for key,label in [('price','价格'),('change_pct','涨跌幅（%）'),('pe','市盈率'),('industry_pe','行业市盈率'),('roe','ROE（%）'),('debt_ratio','资产负债率（%）')]:
             values[key]=st.number_input(label,value=None,step=.1,key=f'metric_{key}')
@@ -76,6 +140,8 @@ with metrics_tab:
         st.caption(f"来源：{result['source']} · 日期：{result['as_of']}")
         if result['missing_fields']:st.warning('尚缺：'+'、'.join(result['missing_fields']))
         for note in result['limitations']:st.caption(note)
+        topic_text = ' '.join(['财务指标', result['name'], *result['facts'], *result['comparisons']])
+        show_related_topics(topic_text, 'metrics')
 with watch_tab:
     st.caption('关注列表只保存标的与查看记录，可以离线使用。')
     with st.form('watch_form'):
@@ -100,8 +166,7 @@ with watch_tab:
                 response=api.delete(f"{URL}/watchlist/{selected['symbol']}",timeout=10);response.raise_for_status();st.rerun()
             loaded=st.session_state.get('stock_result',{})
             if loaded.get('symbol')==selected['symbol']:
-                st.info(loaded['message'])
-                st.caption('打开「股票资料查询」页签查看已加载的资料与来源。')
+                show_stock_quote(loaded)
         else:st.info('暂无关注标的。')
         with st.expander('最近查看记录'):
             st.dataframe(watch['recent_views'],hide_index=True)
@@ -133,17 +198,10 @@ with stock_tab:
             except Exception:st.error('资料获取失败，请重试。')
     value=st.session_state.get('stock_result')
     if value:
-        st.subheader(f"{value['name']}（{value['symbol']}）")
-        st.info(value['message'])
-        st.caption(f"状态：{value['status']} · 获取方式：{value['delivery']} · 来源：{value['source']}")
-        st.link_button('数据源字段说明',value['source_url'])
+        show_stock_quote(value, include_volume=True)
         if value.get('price') is not None:
-            st.metric(f"{value['as_of']} 收盘价",value['price'])
-            st.caption('获取时间：'+value.get('fetched_at','未知'))
-            for field,label in [('change_pct','该交易日涨跌幅（%）'),('volume_lots','成交量（手）'),('volume_change_pct','相对前一有数据交易日成交量变化（%）'),('pe_ttm','滚动市盈率'),('pb','市净率')]:
-                st.write(f"{label}：{value.get(field) if value.get(field) is not None else '资料缺失'}")
-            st.caption('涨跌幅以资料中的除权昨收为基准；成交量变化只描述量的变化，不证明资金方向。市盈率和市净率需要结合行业、利润质量与报告口径，亏损时常规 PE 比较不适用。')
-        for warning in value.get('warnings',[]):st.warning(warning)
+            if st.button('带入手工指标核对', on_click=prefill_metrics, args=(value,)):
+                st.success('已带入日线收盘资料，可在「手工指标核对」页签检查并提交。')
         cols=st.columns(3)
         with cols[0]:
             if st.button('刷新资料'):
