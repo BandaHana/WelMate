@@ -6,7 +6,7 @@
 |---|---|
 | 用户定级 | 102 道题，5–8 题自适应测评；L1.5 为 12 题、L3 为 15 题 |
 | 基础认知 | 710 条知识记录；分级/主题推荐、已学记录、最近案例薄弱主题优先；同义词检索及未命中学习入口 |
-| AI 问答 | 本地检索增强、来源展示、最近 12 条上下文及 SSE；模型失败时展示知识库依据 |
+| AI 问答 | DeepSeek、智谱 GLM、Kimi、通义千问；本地检索、来源展示、最近 12 条上下文、流式输出及本地兜底 |
 | 进阶学习 | 51 条视频索引；主题/等级筛选，完成、收藏、稍后再学；视频资料核验待完成 |
 | 模拟判断 | 10 个历史资料案例 + 1 个算术教学情境；判断/事实/依据三项评分，历史快照、最近十次复习入口 |
 | 决策辅助 | Tushare 有日期的 A 股日线/指标/公告查询，本地缓存和关注记录；研报原文数字定位及手工指标核对 |
@@ -30,8 +30,17 @@ uv run python main.py
 
 可选外部服务配置：
 
-- `DEEPSEEK_API_KEY`：增强问答，也可在页面输入，仅用于本次会话。默认模型 `deepseek-flash`；参数见 [DeepSeek 官方说明](https://api-docs.deepseek.com/)及[思考模式说明](https://api-docs.deepseek.com/guides/thinking_mode/)。真实模型调用尚未验收。
+- AI 问答：在「基础理财认知」打开「使用 AI 问答」并选择服务商。可在本地 `.env` 配置 Key，也可在页面临时输入。各服务商的会话独立保存。点击发送时，问题、当前会话上下文和检索到的资料会发给所选服务商。缺少有效 Key 或模型调用失败时，页面展示本地知识库内容。
 - `TUSHARE_TOKEN`：在本地 `.env` 填写已有 Token，并确认对应接口权限。日线、估值、公告等可能有不同权限，详见 [数据来源](docs/DATA_SOURCES.md)。真实成功调用尚未验收。
+
+| 服务商 | Key 环境变量 | 默认模型 | 可选覆盖 |
+|---|---|---|---|
+| [DeepSeek](https://api-docs.deepseek.com/) | `DEEPSEEK_API_KEY` | `deepseek-flash` | `DEFAULT_MODEL`、`DEEPSEEK_BASE_URL` |
+| [智谱 GLM](https://docs.bigmodel.cn/cn/guide/models/vlm/glm-5.3-flash) | `ZHIPU_API_KEY` | `glm-5.3-flash` | `ZHIPU_MODEL`、`ZHIPU_BASE_URL` |
+| [Kimi](https://platform.kimi.com/docs/get-api-key) | `MOONSHOT_API_KEY` | `kimi-k3.1-pro` | `MOONSHOT_MODEL`、`MOONSHOT_BASE_URL` |
+| [通义千问 Qwen](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope) | `DASHSCOPE_API_KEY` | `qwen-plus` | `DASHSCOPE_MODEL`、`DASHSCOPE_BASE_URL` |
+
+Qwen 默认使用百炼北京地域的兼容地址，其他地域需配置与 Key 匹配的 `DASHSCOPE_BASE_URL`。Kimi 将历史对话作为本轮的文本上下文，以兼容 K3 系列的原生历史消息格式要求。[阿里云地址说明](https://help.aliyun.com/zh/model-studio/base-url) · [Kimi Chat Completions 说明](https://platform.kimi.com/docs/api/chat)
 
 缺少 Key/Token 时，定级、知识、案例、视频索引、研报文本解析、手工指标核对和关注列表仍可使用。视频播放和外部数据查询需要联网。
 
@@ -67,7 +76,8 @@ uv run python main.py
 | GET `/learning/progress`，PUT `/learning/progress/{card_id}` | 知识学习记录 |
 | GET `/learning/videos`、`/learning/videos/progress` | 视频索引及个人状态 |
 | PUT `/learning/videos/{bvid}/progress` | 可独立更新 `{completed?, favorite?, later?}` |
-| POST `/chat/advice`、`/chat/advice/stream` | 问答：`message/level/history/model/api_key/reasoning_effort` |
+| GET `/chat/providers` | 服务商、默认模型及推理程度选项 |
+| POST `/chat/advice`、`/chat/advice/stream` | 问答：`message` 与可选 `provider/level/history/model/api_key/reasoning_effort`。`provider` 默认为 `deepseek` |
 | GET `/simulation/cases`、`/simulation/cases/{id}` | 题面及主题/难度筛选 |
 | POST `/simulation/answer` | `{case_id, choice, fact_choice, reason_choice, attempt_id}`，重试复用 UUID |
 | GET `/simulation/history`、`/simulation/attempts/{uuid}` | 最近复习主题及已存反馈 |

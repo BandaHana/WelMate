@@ -7,6 +7,15 @@ services:
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
       DEFAULT_MODEL: ${DEFAULT_MODEL:-deepseek-flash}
       DEFAULT_REASONING_EFFORT: ${DEFAULT_REASONING_EFFORT:-high}
+      ZHIPU_API_KEY: ${ZHIPU_API_KEY:-}
+      ZHIPU_BASE_URL: ${ZHIPU_BASE_URL:-}
+      ZHIPU_MODEL: ${ZHIPU_MODEL:-}
+      MOONSHOT_API_KEY: ${MOONSHOT_API_KEY:-}
+      MOONSHOT_BASE_URL: ${MOONSHOT_BASE_URL:-}
+      MOONSHOT_MODEL: ${MOONSHOT_MODEL:-}
+      DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:-}
+      DASHSCOPE_BASE_URL: ${DASHSCOPE_BASE_URL:-}
+      DASHSCOPE_MODEL: ${DASHSCOPE_MODEL:-}
       TUSHARE_TOKEN: ${TUSHARE_TOKEN:-}
     volumes:
       - welmate-data:/data
@@ -23,7 +32,6 @@ services:
     command: ["streamlit", "run", "frontend/app.py", "--server.address", "0.0.0.0", "--server.port", "8501", "--server.headless", "true", "--browser.gatherUsageStats", "false"]
     environment:
       API_BASE_URL: http://api:8000
-      DEFAULT_MODEL: ${DEFAULT_MODEL:-deepseek-flash}
     ports:
       - "127.0.0.1:${STREAMLIT_PORT:-8501}:8501"
     depends_on:

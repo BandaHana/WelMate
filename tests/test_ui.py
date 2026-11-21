@@ -10,7 +10,10 @@ from backend.modules.learning.topics import TOPICS
 
 class UITests(unittest.TestCase):
     def run_page(self, page, action=None):
-        with patch.dict('os.environ', {'DEEPSEEK_API_KEY': '', 'TUSHARE_TOKEN': ''}), TestClient(app) as c:
+        with patch.dict('os.environ', {
+            'DEEPSEEK_API_KEY': '', 'ZHIPU_API_KEY': '', 'MOONSHOT_API_KEY': '',
+            'DASHSCOPE_API_KEY': '', 'TUSHARE_TOKEN': '',
+        }), TestClient(app) as c:
             def get(url, **kwargs):
                 kwargs.pop('timeout', None)
                 parts = urlsplit(url)
@@ -260,8 +263,43 @@ class UITests(unittest.TestCase):
         def action(at):
             with patch('frontend.api_client.stream_chat',side_effect=stream):
                 next(b for b in at.button if b.label=='使用 AI 问答').click().run(timeout=15)
-                next(t for t in at.text_input if t.key=='ai_question_0').set_value('复利')
+                at.text_input(key='ai_question').set_value('复利')
                 next(b for b in at.button if b.key=='FormSubmitter:ai_question_form-发送').click().run(timeout=15)
                 self.assertTrue(any('复利回答' in x.value for x in at.markdown))
                 self.assertTrue(any('测试来源' in x.value for x in at.caption))
         self.run_page(None,action)
+
+    def test_ai_provider_switch_keeps_history_and_key_separate(self):
+        calls = []
+
+        def stream(url, payload, sources):
+            calls.append(payload)
+            yield f"{payload['provider']} 模拟回答"
+
+        def action(at):
+            with patch('frontend.api_client.stream_chat', side_effect=stream):
+                next(b for b in at.button if b.label == '使用 AI 问答').click().run(timeout=15)
+                self.assertEqual(at.selectbox(key='ai_provider').value, 'deepseek')
+
+                at.selectbox(key='ai_provider').select('glm').run(timeout=15)
+                at.text_input(key='ai_api_key_glm').set_value('test-only-glm-key')
+                at.text_input(key='ai_question').set_value('什么是复利')
+                at.button(key='FormSubmitter:ai_question_form-发送').click().run(timeout=15)
+                self.assertEqual(calls[-1]['provider'], 'glm')
+                self.assertEqual(calls[-1]['api_key'], 'test-only-glm-key')
+
+                at.selectbox(key='ai_provider').select('qwen').run(timeout=15)
+                self.assertFalse(any('glm 模拟回答' in item.value for item in at.markdown))
+                self.assertEqual(at.text_input(key='ai_question').value, '')
+                at.text_input(key='ai_question').set_value('如何做风险管理')
+                at.button(key='FormSubmitter:ai_question_form-发送').click().run(timeout=15)
+                self.assertEqual(calls[-1]['provider'], 'qwen')
+                self.assertEqual(calls[-1]['history'], [])
+                self.assertNotIn('api_key', calls[-1])
+                self.assertNotIn('reasoning_effort', calls[-1])
+
+                at.selectbox(key='ai_provider').select('glm').run(timeout=15)
+                self.assertTrue(any('glm 模拟回答' in item.value for item in at.markdown))
+                self.assertEqual(at.text_input(key='ai_api_key_glm').value, 'test-only-glm-key')
+
+        self.run_page(None, action)

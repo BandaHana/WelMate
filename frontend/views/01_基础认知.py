@@ -12,8 +12,6 @@ from components import LEVEL_META, get_user_level  # noqa: E402
 from frontend.config import api_url
 LEARNING_API = api_url("learning")
 CHAT_API = api_url("chat")
-import os
-AI_MODEL = os.getenv("DEFAULT_MODEL", "deepseek-flash")
 REASONING_LEVELS = {"低": "low", "高": "high", "最高": "max"}
 
 _user_level = get_user_level()
@@ -46,6 +44,117 @@ def _open_card(card_id):
     _show_knowledge(data)
     st.rerun()
 
+
+def _render_ai_assistant():
+    st.subheader("AI 智能问答")
+    # ── AI 对话状态 ──
+    if "ai_enabled" not in st.session_state:
+        st.session_state.ai_enabled = False
+    if "ai_expander" not in st.session_state:
+        st.session_state.ai_expander = False  # 对话区折叠状态
+
+    def _submit_question():
+        st.session_state.ai_expander = True
+        st.session_state.ai_pending_question = st.session_state.ai_question.strip()
+        st.session_state.ai_question = ""
+
+    if not st.session_state.ai_enabled:
+        if st.button("使用 AI 问答", type="primary", width="stretch"):
+            st.session_state.ai_enabled = True
+            st.rerun()
+    else:
+        try:
+            response = httpx.get(f"{CHAT_API}/providers", timeout=5)
+            response.raise_for_status()
+            catalog = response.json()
+            providers = {provider['id']: provider for provider in catalog['providers']}
+            provider_ids = list(providers)
+            default_index = provider_ids.index(catalog['default_provider'])
+        except Exception:
+            st.warning("暂时无法读取模型选项，可以继续使用知识搜索。")
+            return
+
+        provider_id = st.selectbox(
+            "AI 服务商", provider_ids, index=default_index, key="ai_provider",
+            format_func=lambda name: providers[name]['label'],
+        )
+        provider = providers[provider_id]
+        st.caption(f"当前模型 · {provider['model']}")
+        # DeepSeek 沿用当前会话的记录，其他服务商各自保留上下文。
+        suffix = "" if provider_id == catalog['default_provider'] else f"_{provider_id}"
+        history = st.session_state.setdefault(f"ai_chat_history{suffix}", [])
+        history_sources = st.session_state.setdefault(f"ai_sources{suffix}", {})
+        # ── 对话记录：可折叠（AI 回复后自动展开，可手动收起成一个小框）──
+        if history:
+            with st.expander("AI 对话记录", key="ai_expander", on_change="rerun"):
+                # 内置滑动窗口：对话在固定高度内滚动，页面不会被撑高
+                with st.container(height=360, border=True):
+                    for idx, (role, content) in enumerate(history):
+                        with st.chat_message(role):
+                            st.markdown(content)
+                            for number, source in enumerate(history_sources.get(idx, []), 1):
+                                st.caption(f"[{number}] {source['id']} · {source['title']} · {source['source']}")
+
+        # ── API Key + 推理程度 + 问题输入 ──
+        saved_keys = st.session_state.setdefault("ai_provider_keys", {})
+        with st.form("ai_question_form", border=False):
+            api_key = st.text_input(
+                f"{provider['label']} API Key",
+                value=saved_keys.get(provider_id, ""),
+                type="password",
+                key=f"ai_api_key{suffix}",
+                help=f"留空使用后端配置 {provider['api_key_env']}。",
+            )
+            reasoning_label = None
+            if provider['supports_reasoning_effort']:
+                reasoning_label = st.selectbox(
+                    "推理程度",
+                    list(REASONING_LEVELS),
+                    index=1 if provider_id == catalog['default_provider'] else 0,
+                    key=f"ai_reasoning{suffix}",
+                )
+
+            ai_q_col, ai_b_col = st.columns([5, 1])
+            with ai_q_col:
+                st.text_input(
+                    "输入你的金融问题",
+                    placeholder="例如：怎么开始理财？",
+                    label_visibility="collapsed",
+                    key="ai_question",
+                )
+            with ai_b_col:
+                ai_send = st.form_submit_button(
+                    "发送",
+                    type="primary",
+                    width="stretch",
+                    on_click=_submit_question,
+                )
+
+        if ai_send and (ai_question := st.session_state.pop("ai_pending_question", "")):
+            api_key = api_key.strip()
+            saved_keys[provider_id] = api_key
+            payload = {
+                "message": ai_question,
+                "provider": provider_id,
+                "level": _user_level or "",
+                "history": [{"role": role, "content": content[:8000]} for role, content in history[-12:]],
+            }
+            if reasoning_label is not None:
+                payload["reasoning_effort"] = REASONING_LEVELS[reasoning_label]
+            if api_key:
+                payload["api_key"] = api_key
+
+            history.append(("user", ai_question))
+            sources = []
+            try:
+                reply = st.write_stream(httpx.stream_chat(f"{CHAT_API}/advice/stream", payload, sources))
+            except Exception:
+                reply = "AI 问答暂不可用，请检查连接或稍后重试。"
+            history_sources[len(history)] = sources
+            history.append(("assistant", reply))
+            st.rerun()
+
+
 # ═══════════ 顶部：标题（左） + AI 智能问答（右，搜索框样式，对话后展开） ═══════════
 top_left, top_right = st.columns([1, 1], gap="medium")
 
@@ -60,93 +169,7 @@ with top_left:
         st.markdown("> 半引导式 AI 知识学习 · 知识源自经典理财教材")
 
 with top_right:
-    st.subheader("AI 智能问答")
-    st.caption(f"{AI_MODEL} · 知识库增强问答")
-
-    # ── AI 对话状态 ──
-    if "ai_enabled" not in st.session_state:
-        st.session_state.ai_enabled = False
-    if "ai_chat_history" not in st.session_state:
-        st.session_state.ai_chat_history = []  # [(role, content), ...]
-    if "ai_q_key" not in st.session_state:
-        st.session_state.ai_q_key = 0  # 每次发送后自增，清空输入条
-    if "ai_expander" not in st.session_state:
-        st.session_state.ai_expander = False  # 对话区折叠状态
-
-    def _force_ai_expand():
-        """AI 回复后自动展开对话区（表单提交回调，先于脚本运行，避免修改已实例化的 widget）"""
-        st.session_state.ai_expander = True
-
-    if not st.session_state.ai_enabled:
-        st.write("点击开始后，输入你的 DeepSeek API Key 即可对话。")
-        if st.button("使用 AI 问答", type="primary", use_container_width=True):
-            st.session_state.ai_enabled = True
-            st.rerun()
-    else:
-        # ── 对话记录：可折叠（AI 回复后自动展开，可手动收起成一个小框）──
-        if st.session_state.ai_chat_history:
-            with st.expander("AI 对话记录", key="ai_expander", on_change="rerun"):
-                # 内置滑动窗口：对话在固定高度内滚动，页面不会被撑高
-                with st.container(height=360, border=True):
-                    for idx, (role, content) in enumerate(st.session_state.ai_chat_history):
-                        with st.chat_message(role):
-                            st.markdown(content)
-                            for number, source in enumerate(st.session_state.get("ai_sources", {}).get(idx, []), 1):
-                                st.caption(f"[{number}] {source['id']} · {source['title']} · {source['source']}")
-
-        # ── API Key + 推理程度 + 问题输入 ──
-        with st.form("ai_question_form", border=False):
-            api_key = st.text_input(
-                "DeepSeek API Key",
-                type="password",
-                placeholder="sk-...",
-                key="ai_api_key",
-                help="留空则尝试使用后端环境变量 DEEPSEEK_API_KEY",
-            )
-            reasoning_label = st.selectbox(
-                "推理程度",
-                list(REASONING_LEVELS.keys()),
-                index=1,
-                key="ai_reasoning",
-            )
-
-            ai_q_col, ai_b_col = st.columns([5, 1])
-            with ai_q_col:
-                ai_question = st.text_input(
-                    "输入你的金融问题",
-                    placeholder="例如：怎么开始理财？",
-                    label_visibility="collapsed",
-                    key=f"ai_question_{st.session_state.ai_q_key}",
-                )
-            with ai_b_col:
-                ai_send = st.form_submit_button(
-                    "发送",
-                    type="primary",
-                    use_container_width=True,
-                    on_click=_force_ai_expand,
-                )
-
-        if ai_send and ai_question.strip():
-            payload = {
-                "message": ai_question.strip(),
-                "model": AI_MODEL,
-                "reasoning_effort": REASONING_LEVELS.get(reasoning_label, "high"),
-                "level": _user_level or "",
-                "history": [{"role":role, "content":content[:8000]} for role,content in st.session_state.ai_chat_history[-12:]],
-            }
-            if api_key.strip():
-                payload["api_key"] = api_key.strip()
-
-            st.session_state.ai_chat_history.append(("user", ai_question.strip()))
-            sources = []
-            try:
-                reply = st.write_stream(httpx.stream_chat(f"{CHAT_API}/advice/stream", payload, sources))
-            except Exception:
-                reply = "AI 问答暂不可用，请检查连接或稍后重试。"
-            st.session_state.setdefault("ai_sources", {})[len(st.session_state.ai_chat_history)] = sources
-            st.session_state.ai_chat_history.append(("assistant", reply))
-            st.session_state.ai_q_key += 1  # 清空输入条，等待下一次提问
-            st.rerun()
+    _render_ai_assistant()
 
 st.divider()
 
