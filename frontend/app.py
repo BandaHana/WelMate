@@ -22,15 +22,21 @@ from frontend.api_client import ensure_learner
 st.set_page_config(
     page_title="WelMate 财伴",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
-pages = {
-    "基础认知": st.Page("views/01_基础认知.py", title="基础理财认知"),
-    "进阶学习": st.Page("views/02_进阶学习.py", title="进阶理财学习"),
-    "模拟判断": st.Page("views/03_模拟判断.py", title="模拟案例判断"),
-    "决策辅助": st.Page("views/04_决策辅助.py", title="理财决策辅助"),
-}
-pg = st.navigation(list(pages.values()), position="sidebar")
+st.html(Path(__file__).with_name("styles.css"))
+pages = [
+    st.Page("views/01_基础认知.py", title="基础理财认知"),
+    st.Page("views/02_进阶学习.py", title="进阶理财学习"),
+    st.Page("views/03_模拟判断.py", title="模拟案例判断"),
+    st.Page("views/04_决策辅助.py", title="理财决策辅助"),
+]
+pg = st.navigation(pages, position="hidden")
+with st.sidebar:
+    st.html('<p class="welmate-brand">WelMate 财伴</p>')
+    for page in pages:
+        st.page_link(page)
+    st.divider()
 ensure_learner()
 
 # ── 用户定级（首次访问弹窗） ───────────────────────────
@@ -43,24 +49,17 @@ if not st.session_state.get("user_level"):
     hydrate_level_from_localstorage()
 _current_level = get_user_level()
 
-# 自动弹定级测试的条件：
-# - 尚无等级；
-# - 且测试已在进行中/已完成（需要继续展示 dialog），或本次会话还没展示过引导页。
-# 这样用户关闭/跳过引导后，切换到其他页面不会再次被弹窗打断。
-if _current_level is None:
-    _auto_show_dialog = (
-        st.session_state.get("assess_started")
-        or st.session_state.get("assess_finished")
-        or not st.session_state.get("assess_intro_seen", False)
-    )
-    if _auto_show_dialog:
-        level_assessment_dialog()
-else:
+if _current_level is not None:
     st.session_state.user_level = _current_level
     sync_level_to_localstorage(_current_level)
 
-# ── 侧边栏导航 ──
-st.sidebar.markdown('<div id="sidebar-brand">WelMate财伴</div>', unsafe_allow_html=True)
+_show_initial_assessment = _current_level is None and (
+    st.session_state.get("assess_started")
+    or st.session_state.get("assess_finished")
+    or not st.session_state.get("assess_intro_seen", False)
+)
+if _show_initial_assessment or st.session_state.get("assess_retest_requested"):
+    level_assessment_dialog()
 
 if _current_level is not None:
     render_sidebar_level_card()
@@ -70,29 +69,5 @@ elif not (
 ):
     # 用户跳过/关闭了首次定级弹窗时，在侧边栏提供入口，而不是每次切页都强弹。
     render_sidebar_assessment_entry()
-
-st.markdown(
-    """
-    <style>
-    #sidebar-brand {
-        font-size: 1.5rem;
-        font-weight: 700;
-        padding-bottom: 0.75rem;
-        border-bottom: 1px solid rgba(128, 128, 128, 0.25);
-        margin-bottom: 0.75rem;
-    }
-    section[data-testid="stSidebar"] > div,
-    div[data-testid="stSidebar"] > div {
-        display: flex;
-        flex-direction: column;
-    }
-    section[data-testid="stSidebar"] div:has(> #sidebar-brand),
-    div[data-testid="stSidebar"] div:has(> #sidebar-brand) {
-        order: -1;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
 
 pg.run()

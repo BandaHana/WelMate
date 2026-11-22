@@ -1,0 +1,141 @@
+[data-testid="stMainBlockContainer"] {
+    max-width: 74rem;
+    padding: 3.5rem clamp(1.25rem, 4vw, 3.5rem) 3rem;
+}
+
+.welmate-brand {
+    color: var(--st-text-color, #202b29);
+    font-size: 1.375rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin: 0 0 0.25rem;
+}
+
+.st-key-recommend_cards [data-testid="stBaseButton-tertiary"] {
+    color: var(--st-primary-color, #176859);
+    justify-content: flex-start;
+    text-align: left;
+}
+
+.st-key-recommend_cards [data-testid="stBaseButton-tertiary"] > div {
+    justify-content: flex-start;
+}
+
+.st-key-recommend_cards [data-testid="stBaseButton-tertiary"] p {
+    font-size: 1rem;
+    font-weight: 650;
+}
+
+.st-key-assessment_result h2 {
+    color: var(--st-primary-color, #176859);
+    font-size: 1.625rem;
+}
+
+:is(.st-key-ai_provider_cards, .st-key-ai_model_cards) [data-testid="stRadioGroup"] {
+    display: grid;
+    align-items: stretch;
+    gap: 0.625rem;
+    padding-block: 0.125rem;
+}
+
+.st-key-ai_provider_cards [data-testid="stRadioGroup"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.st-key-ai_provider_cards [data-testid="stRadioOption"] p {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.st-key-ai_provider_cards [data-testid="stRadioOption"] img {
+    width: 1.375rem;
+    height: 1.375rem;
+    max-height: none;
+    flex: none;
+    object-fit: contain;
+}
+
+.st-key-ai_model_cards [data-testid="stRadioGroup"] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+
+:is(.st-key-ai_provider_cards, .st-key-ai_model_cards) [data-testid="stRadioOption"] {
+    display: flex;
+    align-items: center;
+    min-height: 3.125rem;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--st-border-color, #dce5e1);
+    border-radius: 0.625rem;
+    overflow-wrap: anywhere;
+}
+
+:is(.st-key-ai_provider_cards, .st-key-ai_model_cards) [data-testid="stRadioOption"]:hover {
+    border-color: var(--st-primary-color, #176859);
+}
+
+:is(.st-key-ai_provider_cards, .st-key-ai_model_cards) [data-testid="stRadioOption"][data-selected] {
+    border-color: var(--st-primary-color, #176859);
+    background: color-mix(in srgb, var(--st-primary-color, #176859) 9%, var(--st-background-color, #fcfdfc));
+    font-weight: 650;
+}
+
+:is(.st-key-ai_provider_cards, .st-key-ai_model_cards) [data-testid="stRadioOption"][data-focus-visible] {
+    outline: 2px solid var(--st-primary-color, #176859);
+    outline-offset: 2px;
+}
+
+[class*="st-key-quote_card_"] [data-testid="stMetricValue"] {
+    font-size: 1.5rem;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+    [data-testid="stMainBlockContainer"] {
+        padding: 3.25rem 1rem 2rem;
+    }
+
+    [data-testid="stMainBlockContainer"] h1 {
+        font-size: 1.75rem;
+    }
+}
+
+@media (max-width: 900px) {
+    .st-key-ai_provider_cards [data-testid="stRadioGroup"] {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .st-key-ai_model_cards [data-testid="stRadioGroup"] {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    }
+
+    .st-key-ai_connection_panels [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .st-key-recommend_cards [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+    .st-key-recommend_controls [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-child,
+    .st-key-case_filters [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .st-key-case_filters [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(-n + 2),
+    .st-key-video_filters [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+    [class*="st-key-quote_card_"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+        flex: 1 1 calc((100% - 1rem) / 2);
+        min-width: 0;
+    }
+
+    .st-key-recommend_controls [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(2) {
+        flex: 1 1 60%;
+        min-width: 0;
+    }
+
+    .st-key-recommend_controls [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child {
+        flex: 0 1 auto;
+        min-width: 0;
+        width: auto;
+    }
+}

@@ -1,7 +1,612 @@
 {
   "BV1yAX5YQEAs": {
-    "status": "unconfirmed",
-    "checked_at": "2026-10-02T14:02:22.453687+00:00",
-    "note": "网络或平台访问受限，未确认可用性，待人工检查。"
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:11:40.596214+00:00",
+    "actual_title": "《零基础理财入门课》",
+    "actual_creator": "B站金融大学",
+    "actual_duration": 32511,
+    "published_at": "2025-03-19T03:30:00+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1tj6wBDEXF": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:11:41.532665+00:00",
+    "actual_title": "【投资】《大学生普通人金融理财入门学习手册》™B站版",
+    "actual_creator": "朝阳不吐不快",
+    "actual_duration": 2645,
+    "published_at": "2026-01-29T12:40:09+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1NN4y167iA": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:11:42.437106+00:00",
+    "actual_title": "【个人预算入门】存下的钱才是自己的，消费不能代表你，为未来储蓄，坚持极简生活",
+    "actual_creator": "Grace_Song",
+    "actual_duration": 755,
+    "published_at": "2023-12-29T11:00:00+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1yA4y1R7kE": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:11:43.334409+00:00",
+    "actual_title": "钱去哪了？学会记账让你不再月光 | 三种记账方法总有一款适合你",
+    "actual_creator": "可妈可吗",
+    "actual_duration": 608,
+    "published_at": "2022-06-10T10:00:36+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1ae411374M": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:11:44.217009+00:00",
+    "actual_title": "单利和复利到底有什么区别？一个例子给你讲清楚",
+    "actual_creator": "精算君Alex",
+    "actual_duration": 196,
+    "published_at": "2022-09-05T10:44:32+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1uymTBpEqo": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:11:45.101952+00:00",
+    "actual_title": "一口气看懂市场上所有金融产品，按风险排序",
+    "actual_creator": "小倍存基族",
+    "actual_duration": 301,
+    "published_at": "2025-12-12T09:20:00+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1154y1n734": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:11:45.996084+00:00",
+    "actual_title": "【全是干货】你应该买基金么？买什么基金最合适？| 基金防割指南",
+    "actual_creator": "小Lin说",
+    "actual_duration": 953,
+    "published_at": "2021-07-13T03:09:36+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV18mWiz8Evj": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:11:46.885492+00:00",
+    "actual_title": "一个视频讲懂ETF，这可比股票简单多了【从0学理财】",
+    "actual_creator": "水母财经RX",
+    "actual_duration": 604,
+    "published_at": "2025-10-16T14:21:12+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1qU4y1W7kN": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:11:47.986798+00:00",
+    "actual_title": "【重磅干货】15分钟讲透基金定投 小白新手基金股票投资理财  涵盖明星基金经理【张坤 但斌 葛兰 刘彦春 朱少醒曲扬 巴菲特 林园】基金排行榜 比特币 房地产",
+    "actual_creator": "研究员雷牛牛",
+    "actual_duration": 972,
+    "published_at": "2021-02-22T06:31:44+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1vK4y1L7sG": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:11:48.898691+00:00",
+    "actual_title": "基金定投实操详解（2）——基金定投的常见误区",
+    "actual_creator": "小甲虫Li",
+    "actual_duration": 753,
+    "published_at": "2020-12-16T10:18:42+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV16q4y1j7wj": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:11:49.780802+00:00",
+    "actual_title": "如何分散风险？10分钟，王坦教授带你了解投资学【高金讲坛·上海交通大学】",
+    "actual_creator": "上海高级金融学院SAIF",
+    "actual_duration": 606,
+    "published_at": "2021-06-05T04:00:00+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1nZ421s7hV": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:11:50.665921+00:00",
+    "actual_title": "【硬核】一口气带你了解基金指标：净值、波动率、贝塔、夏普比率",
+    "actual_creator": "华夏基金官方账号",
+    "actual_duration": 610,
+    "published_at": "2024-05-19T12:00:00+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1gV411b7HM": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:11:51.580565+00:00",
+    "actual_title": "最硬核的一期 专业股票投资人怎么看门道？",
+    "actual_creator": "小Lin说",
+    "actual_duration": 1187,
+    "published_at": "2021-01-22T02:00:17+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1Y54y1Y7Tz": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:11:52.482544+00:00",
+    "actual_title": "如何分析公司的商业模式和估值？【交大陈欣】",
+    "actual_creator": "陈欣教授谈财经",
+    "actual_duration": 793,
+    "published_at": "2021-02-12T11:30:56+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV16K411G7RV": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:11:53.365878+00:00",
+    "actual_title": "【财务入门】如何快速读懂财务报表？学会股票财务分析！看懂上市公司财报！",
+    "actual_creator": "Razor投资说",
+    "actual_duration": 1342,
+    "published_at": "2020-11-01T05:43:33+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1cgq5BYEn8": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:11:54.248278+00:00",
+    "actual_title": "一分钟教你看懂利润表，只需四步，后悔才学",
+    "actual_creator": "森森财务圈",
+    "actual_duration": 69,
+    "published_at": "2025-12-17T11:37:22+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1mKxvzxE8r": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:11:55.132543+00:00",
+    "actual_title": "D1 产出-7天读懂宏观经济",
+    "actual_creator": "晨子看书",
+    "actual_duration": 459,
+    "published_at": "2025-10-08T14:37:43+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1MZsGzbE5H": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:11:56.015849+00:00",
+    "actual_title": "D2 货币-7天读懂宏观经济",
+    "actual_creator": "晨子看书",
+    "actual_duration": 748,
+    "published_at": "2025-10-23T12:28:36+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1Zt16BsEv8": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:11:56.900715+00:00",
+    "actual_title": "D3 预期-7天读懂宏观经济",
+    "actual_creator": "晨子看书",
+    "actual_duration": 877,
+    "published_at": "2025-11-04T01:19:13+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1mWieBhEtL": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:11:57.791093+00:00",
+    "actual_title": "D4汇率-7天读懂宏观经济（流畅版）",
+    "actual_creator": "晨子看书",
+    "actual_duration": 625,
+    "published_at": "2026-01-03T03:04:08+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV14KmzBBEqN": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:11:58.682500+00:00",
+    "actual_title": "D5国际收支平衡表-7天读懂宏观经济",
+    "actual_creator": "晨子看书",
+    "actual_duration": 861,
+    "published_at": "2025-12-14T16:02:23+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1oHigByEDJ": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:11:59.580077+00:00",
+    "actual_title": "D6美联储与美元-7天读懂宏观经济",
+    "actual_creator": "晨子看书",
+    "actual_duration": 659,
+    "published_at": "2025-12-31T12:57:58+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV17B6wBiEDH": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:00.465840+00:00",
+    "actual_title": "D7 效率与公平-7天读懂宏观经济",
+    "actual_creator": "晨子看书",
+    "actual_duration": 469,
+    "published_at": "2026-01-29T11:19:14+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1284y1e7gB": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:01.375239+00:00",
+    "actual_title": "最清晰“加息”讲解：美国通货膨胀跟你有什么关系？【柴知道】",
+    "actual_creator": "柴知道",
+    "actual_duration": 440,
+    "published_at": "2022-11-04T09:30:00+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1h1GnzxExf": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:02.379188+00:00",
+    "actual_title": "一个视频搞懂经济周期，普通人该如何应对？【阿Test正经比比】",
+    "actual_creator": "阿Test正经比比",
+    "actual_duration": 2099,
+    "published_at": "2025-07-09T08:30:00+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1Kh411W7cn": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:03.312186+00:00",
+    "actual_title": "股票分析 - “核心3+1”法则，帮你找到潜力股~",
+    "actual_creator": "小Lin说",
+    "actual_duration": 634,
+    "published_at": "2021-08-31T06:01:11+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1T54y1H7xF": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:04.219575+00:00",
+    "actual_title": "10分钟搞懂金融到底是怎么回事儿！年薪百万？如何入圈？",
+    "actual_creator": "小Lin说",
+    "actual_duration": 571,
+    "published_at": "2021-06-16T23:11:09+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1f64y197hm": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:05.108220+00:00",
+    "actual_title": "【信托】金融理财圈最神奇的存在 | 防老王，防离婚，防要债，防分家，和不争气的富二代~",
+    "actual_creator": "小Lin说",
+    "actual_duration": 714,
+    "published_at": "2021-06-04T13:40:25+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1xu411W7du": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:06.001245+00:00",
+    "actual_title": "跨越百年的中美银行发展史",
+    "actual_creator": "小Lin说",
+    "actual_duration": 1209,
+    "published_at": "2023-06-06T09:39:20+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1gu4m1P7Ux": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:06.909502+00:00",
+    "actual_title": "【硬核】神秘的金融产品 如何导致富豪们接连爆仓",
+    "actual_creator": "小Lin说",
+    "actual_duration": 1404,
+    "published_at": "2024-02-11T09:46:42+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV12YeczEE6x": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:08.082433+00:00",
+    "actual_title": "期货，为什么总是拉爆债市、股市、油价？ 资本世界的多空大战有多凶残...",
+    "actual_creator": "小Lin说",
+    "actual_duration": 1624,
+    "published_at": "2025-08-19T09:30:00+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1ZG8kzuEnD": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:08.989829+00:00",
+    "actual_title": "什么是\"金融赌场\"，它背后有什么秘密？",
+    "actual_creator": "小Lin说",
+    "actual_duration": 1550,
+    "published_at": "2025-07-31T09:30:00+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1SquEzGERq": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:09.899427+00:00",
+    "actual_title": "一口气了解稳定币",
+    "actual_creator": "小Lin说",
+    "actual_duration": 1716,
+    "published_at": "2025-07-15T10:01:53+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1KP4y1678m": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:10.807111+00:00",
+    "actual_title": "【硬核】一口气了解通货膨胀",
+    "actual_creator": "小Lin说",
+    "actual_duration": 1505,
+    "published_at": "2023-01-29T09:30:00+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1S3411g7Gh": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:11.744753+00:00",
+    "actual_title": "【干货】关于利率，你需要知道的那些事儿",
+    "actual_creator": "小Lin说",
+    "actual_duration": 1053,
+    "published_at": "2022-06-11T09:48:40+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1LW4y1Q75v": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:12.632390+00:00",
+    "actual_title": "【硬核】一口气了解国债，这么一直借下去真的可以么？",
+    "actual_creator": "小Lin说",
+    "actual_duration": 1198,
+    "published_at": "2023-06-16T09:30:00+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1VY411J7Mq": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:13.520193+00:00",
+    "actual_title": "【深度干货】学会仓位管理，少亏50%",
+    "actual_creator": "研究员雷牛牛",
+    "actual_duration": 757,
+    "published_at": "2022-03-30T12:00:00+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1ei4y1V7dN": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:14.699063+00:00",
+    "actual_title": "牛市来了？梭哈前，先看这个股市风险指南！| 普通人股市投资的4要和4不要",
+    "actual_creator": "统一的奸商之路",
+    "actual_duration": 1104,
+    "published_at": "2020-07-08T08:18:51+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1WE411g7WF": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:15.582362+00:00",
+    "actual_title": "【围炉夜话】郁金香狂热，一朵花如何让整个国家陷入了集体癫狂？",
+    "actual_creator": "智能路障",
+    "actual_duration": 961,
+    "published_at": "2020-03-08T03:00:48+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1NY4y1j71V": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:16.473319+00:00",
+    "actual_title": "20分钟详解日本经济泡沫",
+    "actual_creator": "小Lin说",
+    "actual_duration": 1553,
+    "published_at": "2022-07-23T09:30:00+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1nE411d7y2": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:17.366926+00:00",
+    "actual_title": "日本房地产是如何崩盘的？广场协议是美国的阴谋吗？【经济泡沫4/4】",
+    "actual_creator": "李永乐老师官方",
+    "actual_duration": 1249,
+    "published_at": "2019-10-14T09:00:57+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1JE411N71s": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:18.494753+00:00",
+    "actual_title": "美股熔断",
+    "actual_creator": "混知",
+    "actual_duration": 173,
+    "published_at": "2020-03-20T15:06:51+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1NU4y137Bo": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:19.382344+00:00",
+    "actual_title": "【剧场版】史上最大庞氏骗局，瞒天过海二十年 - 麦道夫 Bernie Madoff",
+    "actual_creator": "小Lin说",
+    "actual_duration": 987,
+    "published_at": "2021-07-06T00:46:55+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1aA411s7i7": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:20.275351+00:00",
+    "actual_title": "庞氏骗局是怎么搞垮一个国家的？【奇葩小国02】",
+    "actual_creator": "小约翰可汗",
+    "actual_duration": 740,
+    "published_at": "2020-12-18T03:15:01+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1kx421r7gB": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:21.440608+00:00",
+    "actual_title": "【东财投教】五分钟了解融资融券，了解转融券前看看这",
+    "actual_creator": "海螺复盘",
+    "actual_duration": 264,
+    "published_at": "2024-03-15T11:43:06+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1VwmpBTEr9": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:22.322003+00:00",
+    "actual_title": "基金定投止盈止损全攻略",
+    "actual_creator": "船长与船ETF",
+    "actual_duration": 640,
+    "published_at": "2025-12-09T15:44:33+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1zs411779z": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:23.444062+00:00",
+    "actual_title": "看懂了这个，你再去炒股；股市暴跌，为啥散户炒股票总赔钱？李永乐老师用数学告诉你！（2018最新）",
+    "actual_creator": "李永乐老师官方",
+    "actual_duration": 536,
+    "published_at": "2018-06-22T16:01:55+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV16E411Z7Ur": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:24.344022+00:00",
+    "actual_title": "庞氏骗局是什么？如何识别传销诈骗？【经济泡沫3/4】",
+    "actual_creator": "李永乐老师官方",
+    "actual_duration": 1530,
+    "published_at": "2019-10-08T09:00:44+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1ZE411Q7xC": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:25.278181+00:00",
+    "actual_title": "史上最有钱的公司是哪个？牛顿炒股赔也了几十年的工资！【经济泡沫2/4】",
+    "actual_creator": "李永乐老师官方",
+    "actual_duration": 1263,
+    "published_at": "2019-10-04T03:00:07+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1wJ411M77K": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:26.164928+00:00",
+    "actual_title": "【经济泡沫1/4】一朵花换一栋楼？疯狂的荷兰郁金香和长春君子兰",
+    "actual_creator": "李永乐老师官方",
+    "actual_duration": 1111,
+    "published_at": "2019-09-27T13:48:50+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1K4411G7bm": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T05:12:27.265934+00:00",
+    "actual_title": "如何判断股票价格是否合理？李永乐老师讲“贴现法”股票估值",
+    "actual_creator": "李永乐老师官方",
+    "actual_duration": 769,
+    "published_at": "2019-06-17T11:27:53+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1jNmKBcEZv": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T06:15:01.307163+00:00",
+    "actual_title": "【B站基民第一课】基金投资入门必看，手把手教你基金怎么买，基金股票定投指南",
+    "actual_creator": "晖哥的财务自由之路",
+    "actual_duration": 6684,
+    "published_at": "2025-12-11T03:05:51+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1EuxTe3EB6": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T06:15:02.231702+00:00",
+    "actual_title": "【股票入门课程】新手小白炒股入门基础知识讲解",
+    "actual_creator": "海螺复盘",
+    "actual_duration": 4398,
+    "published_at": "2024-09-28T04:07:42+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV15suqzPEwk": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T06:15:03.160873+00:00",
+    "actual_title": "国债逆回购干货教程！超好用的股市余额宝！",
+    "actual_creator": "海螺复盘",
+    "actual_duration": 254,
+    "published_at": "2025-07-14T13:19:09+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1VP411z7XY": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T06:15:04.086110+00:00",
+    "actual_title": "重疾险和百万医疗险有什么区别？到底怎么选？哪个才是你需要的？",
+    "actual_creator": "懂保兄弟",
+    "actual_duration": 308,
+    "published_at": "2023-06-20T11:00:00+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1ZdKEzEEtT": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T06:15:05.010474+00:00",
+    "actual_title": "五险一金（保姆教学版）",
+    "actual_creator": "小胡职鉴",
+    "actual_duration": 540,
+    "published_at": "2025-06-25T09:13:09+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1kvWwecEXV": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T06:15:05.963502+00:00",
+    "actual_title": "常见保险术语，保险词汇，保险名词解释，保险基础知识",
+    "actual_creator": "不爱推销的毛毛",
+    "actual_duration": 315,
+    "published_at": "2024-08-18T04:52:30+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1og411h7Gc": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T06:15:06.919228+00:00",
+    "actual_title": "【20分钟详解债基】「低风险」的债券型基金，真的可以买到稳稳的幸福吗？",
+    "actual_creator": "船长说金融",
+    "actual_duration": 1171,
+    "published_at": "2022-10-14T09:34:39+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1aG411u7dL": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T06:15:07.885645+00:00",
+    "actual_title": "贷款买房，利息怎么算？不要被忽悠了！李永乐老师讲等额本金和等额本息算法",
+    "actual_creator": "Dealer易少",
+    "actual_duration": 700,
+    "published_at": "2022-12-02T04:16:33+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV1eb4y1d74b": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T06:15:08.817490+00:00",
+    "actual_title": "征信报告解读",
+    "actual_creator": "同人于野111",
+    "actual_duration": 889,
+    "published_at": "2021-06-07T13:32:46+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
+  },
+  "BV13frWBxEnn": {
+    "status": "metadata_match",
+    "checked_at": "2026-11-22T06:15:09.751618+00:00",
+    "actual_title": "【26新版】零基础如何读懂财务报表？一套教程3小时搞定财务报表：资产负债表+利润表+现金流量表深度解读 | 附实战案例",
+    "actual_creator": "财务番茄酱小姐",
+    "actual_duration": 12821,
+    "published_at": "2026-01-17T12:30:00+00:00",
+    "note": "平台元数据核对；主题、摘要和适宜性仍需人工观看审校。",
+    "similarity": 1.0
   }
 }

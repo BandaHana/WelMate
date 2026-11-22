@@ -21,7 +21,7 @@ class SeedTests(unittest.TestCase):
             file=Path(temp)/'kb.jsonl'
             file.write_text('\n'.join(json.dumps(r,ensure_ascii=False) for r in records))
             with patch('backend.seed_knowledge.KB_PATH',file):
-                self.assertEqual(ensure_seeded(),710)
+                self.assertEqual(ensure_seeded(),len(records))
                 self.assertEqual(ensure_seeded(),0)
                 self.assertEqual(client.get('/api/v1/learning/progress',headers=headers).json()['total'],1)
                 file.write_text(file.read_text()+'\n'+json.dumps(records[0],ensure_ascii=False))

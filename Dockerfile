@@ -7,6 +7,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev
 COPY backend ./backend
 COPY frontend ./frontend
+COPY .streamlit/config.toml ./.streamlit/config.toml
 RUN useradd --create-home --uid 10001 welmate && mkdir /data && chown welmate:welmate /data
 ENV PATH="/app/.venv/bin:$PATH" DATABASE_URL=sqlite:////data/finaca.db
 USER welmate

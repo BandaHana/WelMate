@@ -10,7 +10,10 @@ from backend.modules.learning.topics import TOPICS
 
 class UITests(unittest.TestCase):
     def run_page(self, page, action=None):
-        with patch.dict('os.environ', {'DEEPSEEK_API_KEY': '', 'TUSHARE_TOKEN': ''}), TestClient(app) as c:
+        with patch.dict('os.environ', {
+            'DEEPSEEK_API_KEY': '', 'ZHIPU_API_KEY': '', 'MOONSHOT_API_KEY': '',
+            'DASHSCOPE_API_KEY': '', 'TUSHARE_TOKEN': '',
+        }), TestClient(app) as c:
             def get(url, **kwargs):
                 kwargs.pop('timeout', None)
                 parts = urlsplit(url)
@@ -40,6 +43,28 @@ class UITests(unittest.TestCase):
         self.assertFalse(self.run_page(None).error)
         self.assertFalse(self.run_page('views/02_进阶学习.py').error)
 
+    def test_retest_opens_dialog_without_clearing_current_level(self):
+        def action(at):
+            next(b for b in at.sidebar.button if b.label == '重新测试').click().run(timeout=15)
+            at.run(timeout=15)
+            self.assertTrue(any(b.label == '开始测试' for b in at.button))
+            next(b for b in at.button if b.label == '暂不测试，先随便看看').click().run(timeout=15)
+            self.assertNotIn('assess_retest_requested', at.session_state)
+            at.run(timeout=15)
+            self.assertFalse(any(b.label == '开始测试' for b in at.button))
+            self.assertEqual(at.session_state['user_level'], 'L2')
+
+            next(b for b in at.sidebar.button if b.label == '重新测试').click().run(timeout=15)
+            next(b for b in at.button if b.label == '开始测试').click().run(timeout=15)
+            at.radio[0].set_value(at.radio[0].options[0]).run(timeout=15)
+            next(b for b in at.button if b.label == '提交答案').click().run(timeout=15)
+            self.assertEqual(at.session_state['assess_question_count'], 1)
+            next(b for b in at.button if b.label == '下一题').click().run(timeout=15)
+            self.assertIsNotNone(at.session_state['assess_current_question'])
+            self.assertEqual(at.session_state['user_level'], 'L2')
+
+        self.run_page(None, action)
+
     def test_video_save_and_link_to_knowledge(self):
         def action(at):
             next(b for b in at.button if b.label=='标记收藏').click().run(timeout=15)
@@ -52,11 +77,11 @@ class UITests(unittest.TestCase):
     def test_simulation_page_renders(self):
         self.assertFalse(self.run_page('views/03_模拟判断.py').error)
 
-    def test_simulation_topic_from_knowledge_and_empty_filter_reset(self):
+    def test_simulation_topic_from_knowledge(self):
         def action(at):
             field = next(t for t in at.text_input if t.label == '输入你感兴趣的理财知识点')
             field.set_value('保险的基本原理')
-            at.button(key='FormSubmitter:kb_search_form-发送').click().run(timeout=15)
+            at.button(key='FormSubmitter:kb_search_form-搜索知识').click().run(timeout=15)
             link = next(b for b in at.button if b.label == '相关案例' and b.key.endswith('_保险_case_theme'))
             at.session_state['case_difficulty_filter'] = 'L2.5'
             link.click().run(timeout=15)
@@ -65,8 +90,11 @@ class UITests(unittest.TestCase):
             self.assertEqual(at.selectbox(key='case_difficulty_filter').value, '全部')
             self.assertEqual(next(s for s in at.selectbox if s.label == '选择案例').value['difficulty'], 'L1')
 
-            # AppTest needs an explicit page selection for runs after st.switch_page().
-            at.switch_page('views/03_模拟判断.py')
+        self.run_page(None, action)
+
+    def test_simulation_empty_filter_resets_difficulty(self):
+        def action(at):
+            at.selectbox(key='case_theme_filter').select('保险').run(timeout=15)
             at.selectbox(key='case_difficulty_filter').select('L2.5').run(timeout=15)
             self.assertIn('这个主题与难度组合暂无案例，可调整筛选条件。', [message.value for message in at.info])
             next(b for b in at.button if b.label == '重置难度为全部').click().run(timeout=15)
@@ -74,7 +102,7 @@ class UITests(unittest.TestCase):
             self.assertEqual(at.selectbox(key='case_difficulty_filter').value, '全部')
             self.assertEqual(next(s for s in at.selectbox if s.label == '选择案例').value['theme'], '保险')
 
-        self.run_page(None, action)
+        self.run_page('views/03_模拟判断.py', action)
 
     def test_simulation_topic_from_video_selects_finance_case(self):
         def action(at):
@@ -129,12 +157,14 @@ class UITests(unittest.TestCase):
 
             self.assertEqual(at.session_state['stock_result'], quote)
             watch = next(tab for tab in at.tabs if tab.label == '关注列表')
-            self.assertEqual((watch.metric[0].label, watch.metric[0].value), ('2026-09-30 收盘价', '100.5'))
-            self.assertIn(quote['message'], [message.value for message in watch.info])
-            self.assertTrue(any('daily_close · 获取方式：cache · 来源：Tushare' in cap.value for cap in watch.caption))
+            self.assertEqual(
+                {metric.label: metric.value for metric in watch.metric},
+                {'收盘价': '100.5', '涨跌幅': '+0.00%', '滚动市盈率（PE）': '12.5', '市净率（PB）': '2.5'},
+            )
+            captions = [caption.value for caption in watch.caption]
+            self.assertIn(quote['message'], captions)
+            self.assertIn('交易日期 2026-09-30 · 来源 Tushare Pro 日线（未复权） · 日线收盘 · 缓存', captions)
             self.assertIn(quote['source_url'], [link.proto.url for link in watch.get('link_button')])
-            for text in ('该交易日涨跌幅（%）：0.0', '滚动市盈率：12.5', '市净率：2.5'):
-                self.assertIn(text, [item.value for item in watch.markdown])
 
             at.text_input(key='metric_symbol').set_value('000001.SZ')
             at.number_input(key='metric_roe').set_value(14.0)
@@ -168,7 +198,7 @@ class UITests(unittest.TestCase):
     def test_knowledge_alias_form_returns_sourced_content(self):
         def action(at):
             next(t for t in at.text_input if t.label=='输入你感兴趣的理财知识点').set_value('利滚利')
-            next(b for b in at.button if b.key=='FormSubmitter:kb_search_form-发送').click().run(timeout=15)
+            next(b for b in at.button if b.key=='FormSubmitter:kb_search_form-搜索知识').click().run(timeout=15)
             self.assertTrue(any('复利' in x.value for x in at.markdown))
             self.assertTrue(any('理论出处' in x.value for x in at.caption))
         self.run_page(None,action)
@@ -186,7 +216,7 @@ class UITests(unittest.TestCase):
                 self.assertIn(f'## {title}', [element.value for element in at.markdown])
 
             next(field for field in at.text_input if field.label == '输入你感兴趣的理财知识点').set_value(first_title)
-            at.button(key='FormSubmitter:kb_search_form-发送').click().run(timeout=15)
+            at.button(key='FormSubmitter:kb_search_form-搜索知识').click().run(timeout=15)
             assert_card('INV-ch1-01', first_title)
             self.assertFalse(any(button.label.startswith('上一节：') for button in at.button))
 
@@ -246,12 +276,17 @@ class UITests(unittest.TestCase):
             self.assertEqual(at.text_input(key='video_keyword').value, '')
             self.assertFalse(any(box.label == '关联知识主题' for box in at.selectbox))
 
-            at.switch_page('views/02_进阶学习.py')
+        self.run_page('views/04_决策辅助.py', action)
+
+    def test_video_search_matches_detail_tags(self):
+        def action(at):
+            at.selectbox(key='video_shared_theme').select('财务').run(timeout=15)
+            at.selectbox(key='video_level_filter').select('全部').run(timeout=15)
             at.text_input(key='video_keyword').set_value('月光改善').run(timeout=15)
             self.assertEqual(at.selectbox(key='video_shared_theme').value, '财务')
             self.assertEqual(len(at.subheader), 1)
             self.assertTrue(at.subheader[0].value.startswith('钱去哪了？学会记账'))
-        self.run_page('views/04_决策辅助.py',action)
+        self.run_page('views/02_进阶学习.py', action)
 
     def test_ai_form_displays_stream_reply_and_sources(self):
         def stream(url,payload,sources):
@@ -259,9 +294,82 @@ class UITests(unittest.TestCase):
             yield '复利回答 [1]'
         def action(at):
             with patch('frontend.api_client.stream_chat',side_effect=stream):
-                next(b for b in at.button if b.label=='使用 AI 问答').click().run(timeout=15)
-                next(t for t in at.text_input if t.key=='ai_question_0').set_value('复利')
+                toggle = at.button(key='ai_toggle')
+                self.assertEqual((toggle.label, toggle.proto.type), ('AI 智能问答', 'primary'))
+                toggle.click().run(timeout=15)
+                self.assertTrue(any('还没有对话' in x.value for x in at.caption))
+                self.assertFalse(at.chat_message)
+                at.text_input(key='ai_question').set_value('复利')
                 next(b for b in at.button if b.key=='FormSubmitter:ai_question_form-发送').click().run(timeout=15)
-                self.assertTrue(any('复利回答' in x.value for x in at.markdown))
-                self.assertTrue(any('测试来源' in x.value for x in at.caption))
+                answer = at.chat_message[-1]
+                self.assertTrue(any('复利回答' in x.value for x in answer.markdown))
+                self.assertTrue(any('测试来源' in x.value for x in answer.caption))
+                self.assertFalse(any('还没有对话' in x.value for x in at.caption))
         self.run_page(None,action)
+
+    def test_ai_provider_switch_keeps_history_and_key_separate(self):
+        calls = []
+
+        def stream(url, payload, sources):
+            calls.append(payload)
+            yield f"{payload['provider']} 模拟回答"
+
+        def action(at):
+            with patch('frontend.api_client.stream_chat', side_effect=stream):
+                at.button(key='ai_toggle').click().run(timeout=15)
+                self.assertEqual(at.radio(key='ai_provider').value, 'deepseek')
+
+                at.radio(key='ai_provider').set_value('glm').run(timeout=15)
+                at.text_input(key='ai_api_key_glm').set_value('test-only-glm-key')
+                at.text_input(key='ai_question').set_value('什么是复利')
+                at.button(key='FormSubmitter:ai_question_form-发送').click().run(timeout=15)
+                self.assertEqual(calls[-1]['provider'], 'glm')
+                self.assertEqual(calls[-1]['api_key'], 'test-only-glm-key')
+
+                at.radio(key='ai_provider').set_value('qwen').run(timeout=15)
+                self.assertFalse(any('glm 模拟回答' in item.value for item in at.markdown))
+                self.assertTrue(any('通义千问 Qwen API Key' in item.value for item in at.info))
+                self.assertEqual(at.text_input(key='ai_api_key_qwen').value, '')
+                self.assertEqual(at.text_input(key='ai_question').value, '')
+                at.text_input(key='ai_question').set_value('如何做风险管理')
+                at.button(key='FormSubmitter:ai_question_form-发送').click().run(timeout=15)
+                self.assertEqual(calls[-1]['provider'], 'qwen')
+                self.assertEqual(calls[-1]['history'], [])
+                self.assertNotIn('api_key', calls[-1])
+                self.assertNotIn('reasoning_effort', calls[-1])
+                self.assertIn('未引用本地知识库资料', [item.value for item in at.chat_message[-1].caption])
+
+                at.radio(key='ai_provider').set_value('glm').run(timeout=15)
+                self.assertTrue(any('glm 模拟回答' in item.value for item in at.markdown))
+                self.assertEqual(at.text_input(key='ai_api_key_glm').value, 'test-only-glm-key')
+
+        self.run_page(None, action)
+
+    def test_ai_model_switch_prompts_for_key_and_sends_selected_model(self):
+        def stream(url, payload, sources):
+            yield f"{payload['model']} 模拟回答"
+
+        def action(at):
+            with patch('frontend.api_client.stream_chat', side_effect=stream) as chat:
+                at.button(key='ai_toggle').click().run(timeout=15)
+                model = at.radio(key='ai_model_deepseek')
+                self.assertIn('deepseek-flash', model.options)
+                self.assertIn('deepseek-v4-pro', model.options)
+                at.text_input(key='ai_api_key').set_value('deepseek-test-key').run(timeout=15)
+
+                at.radio(key='ai_model_deepseek').set_value('deepseek-v4-pro').run(timeout=15)
+                self.assertTrue(any('deepseek-v4-pro' in item.value and 'API Key' in item.value for item in at.info))
+                self.assertEqual(at.text_input(key='ai_api_key').value, 'deepseek-test-key')
+
+                at.text_input(key='ai_api_key').set_value('deepseek-pro-test-key').run(timeout=15)
+                at.text_input(key='ai_question').set_value('什么是复利')
+                at.button(key='FormSubmitter:ai_question_form-发送').click().run(timeout=15)
+                payload = chat.call_args.args[1]
+                self.assertEqual(payload['model'], 'deepseek-v4-pro')
+                self.assertEqual(payload['api_key'], 'deepseek-pro-test-key')
+
+                at.radio(key='ai_provider').set_value('glm').run(timeout=15)
+                at.radio(key='ai_provider').set_value('deepseek').run(timeout=15)
+                self.assertEqual(at.radio(key='ai_model_deepseek').value, 'deepseek-v4-pro')
+
+        self.run_page(None, action)

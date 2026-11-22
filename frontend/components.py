@@ -23,33 +23,23 @@ QUERY_KEY = "ul"
 LEVEL_META = {
     "L1": {
         "label": "零基础",
-        "emoji": "🌱",
         "desc": "刚开始接触理财，我们会从预算、储蓄、复利等基础概念开始。",
-        "color": "#2e7d32",
     },
     "L1.5": {
         "label": "入门预备",
-        "emoji": "🌿",
         "desc": "知道一些基础概念，可以开始接触基金、债券等入门产品。",
-        "color": "#558b2f",
     },
     "L2": {
         "label": "入门",
-        "emoji": "📘",
         "desc": "理解常见产品与风险收益，可以系统学习资产配置与基金选择。",
-        "color": "#1565c0",
     },
     "L2.5": {
         "label": "进阶预备",
-        "emoji": "📗",
         "desc": "熟悉主流金融工具，可以接触组合理论、估值和宏观政策。",
-        "color": "#6a1b9a",
     },
     "L3": {
         "label": "进阶",
-        "emoji": "🎓",
         "desc": "具备较扎实的金融基础，适合衍生品、期权策略、货币政策传导等深入主题。",
-        "color": "#c62828",
     },
 }
 
@@ -124,12 +114,6 @@ def persist_level(level: str) -> None:
     st.session_state.browser_command = {"action":"set", "value":level}
     st.session_state.user_level = level
     st.query_params[QUERY_KEY] = level
-
-
-def clear_persisted_level() -> None:
-    st.session_state.browser_command = {"action":"clear"}
-    st.session_state.browser_level = None
-    st.query_params.pop(QUERY_KEY, None)
 
 
 def hydrate_level_from_localstorage() -> None:
@@ -207,9 +191,29 @@ def _advance_to_next() -> None:
     advance(st.session_state, _fetch_question)
 
 
-@st.dialog("欢迎来到 WelMate 财伴", width="large")
+def _retry_assessment() -> None:
+    s = st.session_state
+    if s.assess_current_question is None:
+        s.assess_current_question = _fetch_question(_next_level_label())
+    else:
+        s.assess_loading_error = None
+
+
+def _dismiss_assessment() -> None:
+    for key in list(st.session_state.keys()):
+        if key.startswith("assess_"):
+            del st.session_state[key]
+    st.session_state.assess_intro_seen = True
+
+
+def _request_retest() -> None:
+    _dismiss_assessment()
+    st.session_state.assess_retest_requested = True
+
+
+@st.dialog("理财学习定级", dismissible=False)
 def level_assessment_dialog() -> None:
-    """首次进入网站时的定级测试弹窗。调用方：若 read_persisted_level() 为 None 则调用。"""
+    """显示首次定级或重新测试弹窗。"""
     _init_assessment_state()
     s = st.session_state
 
@@ -221,50 +225,30 @@ def level_assessment_dialog() -> None:
     # 错误被结果页掩盖（例如旧版本中加载失败会直接 finished）。
     if s.assess_loading_error:
         st.error(f"题目加载/提交失败：{s.assess_loading_error}")
-        if st.button("重试", type="primary", use_container_width=True):
-            if s.assess_current_question is None:
-                # 题目加载失败：重新抽一道当前难度的题
-                s.assess_current_question = _fetch_question(_next_level_label())
-            else:
-                # 提交判分失败：保留当前题，清错后让用户重新提交
-                s.assess_loading_error = None
-            st.rerun()
-        return
-
-    if s.assess_finished:
+        st.button("重试", type="primary", use_container_width=True, on_click=_retry_assessment)
+    elif s.assess_finished:
         _render_result()
-        return
+    else:
+        _render_question()
 
-    _render_question()
+    if st.button("退出测试", type="tertiary", width="stretch"):
+        _dismiss_assessment()
+        st.rerun()
 
 
 def _render_intro() -> None:
     # 只要引导页渲染过，本次会话内就不要再因为页面切换而反复自动弹出。
     st.session_state.assess_intro_seen = True
 
-    st.markdown(
-        """
-        <div style="text-align:center; padding: 8px 0 4px;">
-          <div style="font-size: 48px;">💰</div>
-          <h2 style="margin: 8px 0;">先花 1 分钟测一下你的理财起点</h2>
-          <p style="color:#666;">
-            我们会根据答题情况把你定位在
-            <b>L1 零基础</b> ～ <b>L3 进阶</b> 之间，
-            然后为你推荐合适的内容。<br/>
-            共约 5–8 道选择题，题目会根据你的回答自适应调整难度。
-          </p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    st.write("约 5–8 道选择题，难度随作答调整。完成后会按学习等级推荐内容。")
     st.button(
         "开始测试",
         type="primary",
         use_container_width=True,
         on_click=_start_assessment,
     )
-    if st.button("暂不测试，先随便看看", use_container_width=True):
-        # 本次会话不再自动弹出；之后可从侧边栏进入测试。
+    if st.button("暂不测试，先随便看看", type="tertiary", use_container_width=True):
+        _dismiss_assessment()
         st.rerun()
     st.caption("随时可以在侧边栏重新测试；等级只保存在你自己的浏览器里。")
 
@@ -296,34 +280,32 @@ def _render_question() -> None:
 
     fb = s.assess_current_feedback
     if not s.assess_awaiting_next:
-        if st.button(
+        st.button(
             "提交答案",
             type="primary",
             use_container_width=True,
             disabled=chosen_label is None,
-        ):
-            _submit_current(label_to_letter[chosen_label])
-            st.rerun()
+            on_click=_submit_current,
+            args=(label_to_letter.get(chosen_label, ""),),
+        )
     else:
         if fb is not None:
             if fb["correct"]:
-                st.success(f"✅ 答对了（{fb['given']}）")
+                st.success(f"回答正确（{fb['given']}）")
             else:
                 st.error(
-                    f"❌ 答错了。你选了 {fb['given']}，"
-                    f"正确答案是 {fb['correct_letter']}"
+                    f"你的选择是 {fb['given']}，参考答案是 {fb['correct_letter']}。"
                 )
             if fb["explanation"]:
-                st.info(f"💡 {fb['explanation']}")
+                st.write(f"**解析**　{fb['explanation']}")
 
         last_question = should_finish(s)
-        if st.button(
+        st.button(
             "查看结果" if last_question else "下一题",
             type="primary",
             use_container_width=True,
-        ):
-            _advance_to_next()
-            st.rerun()
+            on_click=_advance_to_next,
+        )
 
 
 def _render_result() -> None:
@@ -333,25 +315,14 @@ def _render_result() -> None:
     total = s.assess_question_count
     correct = s.assess_correct_count
 
-    st.markdown(
-        f"""
-        <div style="text-align:center; padding: 16px 0 8px;">
-          <div style="font-size: 56px;">{meta['emoji']}</div>
-          <div style="font-size: 12px; color:#888; letter-spacing: 2px;">YOUR LEVEL</div>
-          <h1 style="margin: 4px 0; color:{meta['color']};">{level} · {meta['label']}</h1>
-          <p style="color:#555; max-width: 520px; margin: 8px auto;">{meta['desc']}</p>
-          <p style="color:#999; font-size:13px;">共 {total} 题，答对 {correct} 题。</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    with st.container(border=True, key="assessment_result"):
+        st.header(f"{level} · {meta['label']}", anchor=False)
+        st.caption(f"共 {total} 题，答对 {correct} 题")
+        st.write(meta['desc'])
 
-    if st.button("开始学习 🚀", type="primary", use_container_width=True):
+    if st.button("开始学习", type="primary", use_container_width=True):
         persist_level(level)
-        for k in list(s.keys()):
-            if k.startswith("assess_"):
-                del s[k]
-        st.session_state.user_level = level
+        _dismiss_assessment()
         st.rerun()
 
     st.caption("结果只用于内容推荐；可在侧边栏随时重新测试。")
@@ -359,55 +330,20 @@ def _render_result() -> None:
 
 def render_sidebar_assessment_entry() -> None:
     """未定级用户在跳过引导后的侧边栏测试入口。"""
-    st.sidebar.markdown(
-        """
-        <div style="
-            border:1px solid rgba(128,128,128,0.25);
-            border-radius:12px;
-            padding:10px 12px;
-            margin: 4px 0 12px;
-            background: rgba(127,127,127,0.05);
-        ">
-          <div style="font-size:12px; color:#888;">尚未定级</div>
-          <div style="font-size:14px; color:#444; margin-top:2px;">
-            完成 1 分钟小测试，获得更适合你的内容推荐。
-          </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-    if st.sidebar.button("开始定级测试", type="primary", use_container_width=True):
-        st.session_state.assess_intro_seen = False
-        st.rerun()
+    with st.sidebar:
+        st.caption("尚未定级")
+        if st.button("开始定级测试", type="tertiary"):
+            st.session_state.assess_intro_seen = False
+            st.rerun()
 
 
 def render_sidebar_level_card() -> None:
-    """侧边栏品牌块下方的当前等级卡 + "重新测试"入口。"""
+    """在侧栏显示当前等级和重新测试入口。"""
     level = st.session_state.get("user_level") or read_persisted_level()
     if not level:
         return
     meta = LEVEL_META.get(level, LEVEL_META["L2"])
-    st.sidebar.markdown(
-        f"""
-        <div style="
-            border:1px solid rgba(128,128,128,0.25);
-            border-radius:12px;
-            padding:10px 12px;
-            margin: 4px 0 12px;
-            background: rgba(127,127,127,0.05);
-        ">
-          <div style="font-size:12px; color:#888;">当前等级</div>
-          <div style="font-size:18px; font-weight:700; color:{meta['color']};">
-            {meta['emoji']} {level} · {meta['label']}
-          </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-    if st.sidebar.button("重新测试", use_container_width=True):
-        clear_persisted_level()
-        for k in list(st.session_state.keys()):
-            if k.startswith("assess_"):
-                del st.session_state[k]
-        st.session_state.pop("user_level", None)
-        st.rerun()
+    with st.sidebar:
+        st.caption("学习等级")
+        st.markdown(f"**{level} · {meta['label']}**")
+        st.button("重新测试", type="tertiary", on_click=_request_retest)
