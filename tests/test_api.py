@@ -14,7 +14,7 @@ class APITests(unittest.TestCase):
     def test_startup_seeds_and_assessment_hides_answer(self):
         with TestClient(app) as client:
             health = client.get('/health').json()
-            self.assertEqual(health['knowledge_counts']['knowledge_card'], 289)
+            self.assertEqual(health['knowledge_counts']['knowledge_card'], 334)
             self.assertEqual(client.get('/api/v1/assessment/question?difficulty=L0').status_code,422)
             q = client.get('/api/v1/assessment/question').json()
             self.assertNotIn('correct_letter', q)

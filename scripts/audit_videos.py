@@ -10,6 +10,10 @@ import httpx
 
 ROOT=Path(__file__).resolve().parents[1]
 DATA=ROOT/'backend/modules/learning/data'
+HEADERS={
+    'User-Agent':'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
+    'Referer':'https://www.bilibili.com/',
+}
 
 
 def normalized(text):
@@ -18,15 +22,18 @@ def normalized(text):
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('--limit',type=int,default=51)
+    parser.add_argument('--limit',type=int,default=200)
+    parser.add_argument('--force',action='store_true')
     args=parser.parse_args()
     videos=json.loads((DATA/'bilibili_finance_learning_videos_all.json').read_text())
     path=DATA/'video_audit.json'
     audit=json.loads(path.read_text()) if path.exists() else {}
     for video in videos[:args.limit]:
+        if not args.force and audit.get(video['bvid'],{}).get('status')=='metadata_match':
+            continue
         checked=datetime.now(timezone.utc).isoformat()
         try:
-            r=httpx.get('https://api.bilibili.com/x/web-interface/view',params={'bvid':video['bvid']},timeout=10)
+            r=httpx.get('https://api.bilibili.com/x/web-interface/view',params={'bvid':video['bvid']},headers=HEADERS,timeout=10)
             r.raise_for_status();value=r.json()
             if value['code']==0:
                 data=value['data']
