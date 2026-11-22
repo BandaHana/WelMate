@@ -1,4 +1,4 @@
-"""Grounded chat with bounded context and SSE sources/delta/error/done events."""
+"""Chat with optional local references and SSE sources/delta/error/done events."""
 import json
 from typing import Literal
 from fastapi import APIRouter
@@ -27,6 +27,7 @@ class ChatRoute(APIRoute):
 
 
 router = APIRouter(route_class=ChatRoute)
+MODEL_UNAVAILABLE = 'AI 服务暂不可用。'
 
 
 class Message(BaseModel):
@@ -64,24 +65,26 @@ def chat_providers():
     providers = []
     for name, config in llm.PROVIDERS.items():
         model = llm.default_model(name)
-        providers.append(dict(id=name, label=config.label, model=model, api_key_env=config.api_key_env,
-                              supports_reasoning_effort=llm.supports_reasoning_effort(name, model)))
+        model_ids = dict.fromkeys((model, config.default_model, *config.reasoning_models, *config.additional_models))
+        providers.append(dict(
+            id=name, label=config.label, model=model, api_key_env=config.api_key_env,
+            supports_reasoning_effort=llm.supports_reasoning_effort(name, model),
+            models=[dict(id=model_id, supports_reasoning_effort=llm.supports_reasoning_effort(name, model_id))
+                    for model_id in model_ids],
+        ))
     return {'default_provider': llm.DEFAULT_PROVIDER, 'providers': providers}
 
 
 @router.post('/advice')
 def advice(req: ChatRequest):
     documents,sources,messages,kwargs = prepare(req)
-    grounded = bool(documents)
     degraded = False
-    if not grounded:
-        reply = fallback(documents)
-    else:
-        try:
-            reply = llm.complete(messages,**kwargs)
-        except llm.ModelUnavailable:
-            reply = fallback(documents); degraded = True
-    return dict(reply=reply,model=kwargs['model'],sources=sources,degraded=degraded,grounded=grounded)
+    try:
+        reply = llm.complete(messages, **kwargs)
+    except llm.ModelUnavailable:
+        reply = f'{MODEL_UNAVAILABLE}\n\n{fallback(documents)}'
+        degraded = True
+    return dict(reply=reply, model=kwargs['model'], sources=sources, degraded=degraded, grounded=bool(documents))
 
 
 def event(kind, data):
@@ -92,19 +95,16 @@ def event(kind, data):
 def advice_stream(req: ChatRequest):
     documents,sources,messages,kwargs = prepare(req)
     def generate():
-        yield event('sources',sources)
-        if not documents:
-            yield event('delta',fallback(documents))
-        else:
-            try:
-                received = False
-                for delta in llm.stream_completion(messages,**kwargs):
-                    received = True
-                    yield event('delta',delta)
-                if not received:
-                    raise llm.ModelUnavailable()
-            except llm.ModelUnavailable:
-                yield event('error','AI 服务暂不可用，以下为知识库内容。')
-                yield event('delta','\n\n'+fallback(documents))
-        yield event('done',{})
+        yield event('sources', sources)
+        received = False
+        try:
+            for delta in llm.stream_completion(messages, **kwargs):
+                received = True
+                yield event('delta', delta)
+            if not received:
+                raise llm.ModelUnavailable()
+        except llm.ModelUnavailable:
+            yield event('error', 'AI 回答中断。' if received else MODEL_UNAVAILABLE)
+            yield event('delta', '\n\n' + fallback(documents))
+        yield event('done', {})
     return StreamingResponse(generate(),media_type='text/event-stream',headers={'Cache-Control':'no-cache','X-Accel-Buffering':'no'})

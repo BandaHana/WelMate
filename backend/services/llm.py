@@ -21,17 +21,27 @@ class Provider:
     model_env: str
     default_model: str
     reasoning_models: tuple[str, ...] = ()
+    additional_models: tuple[str, ...] = ()
 
 
 PROVIDERS: dict[ProviderName, Provider] = {
-    'deepseek': Provider('DeepSeek', 'DEEPSEEK_API_KEY', 'DEEPSEEK_BASE_URL', 'https://api.deepseek.com',
-                         'DEFAULT_MODEL', 'deepseek-flash'),
-    'glm': Provider('智谱 GLM', 'ZHIPU_API_KEY', 'ZHIPU_BASE_URL', 'https://open.bigmodel.cn/api/paas/v4',
-                    'ZHIPU_MODEL', 'glm-5.3-flash', ('glm-5.3', 'glm-5.3-flash', 'glm-5.3-flashx')),
-    'kimi': Provider('Kimi', 'MOONSHOT_API_KEY', 'MOONSHOT_BASE_URL', 'https://api.moonshot.cn/v1',
-                     'MOONSHOT_MODEL', 'kimi-k3.1-pro', ('kimi-k3.1-pro', 'kimi-k3.1-pro-highspeed', 'kimi-k3')),
-    'qwen': Provider('通义千问 Qwen', 'DASHSCOPE_API_KEY', 'DASHSCOPE_BASE_URL', 'https://dashscope.aliyuncs.com/compatible-mode/v1',
-                     'DASHSCOPE_MODEL', 'qwen-plus'),
+    'deepseek': Provider(
+        'DeepSeek', 'DEEPSEEK_API_KEY', 'DEEPSEEK_BASE_URL', 'https://api.deepseek.com',
+        'DEFAULT_MODEL', 'deepseek-flash', additional_models=('deepseek-v4-pro',),
+    ),
+    'glm': Provider(
+        '智谱 GLM', 'ZHIPU_API_KEY', 'ZHIPU_BASE_URL', 'https://open.bigmodel.cn/api/paas/v4',
+        'ZHIPU_MODEL', 'glm-5.3-flash', reasoning_models=('glm-5.3', 'glm-5.3-flash', 'glm-5.3-flashx'),
+    ),
+    'kimi': Provider(
+        'Kimi', 'MOONSHOT_API_KEY', 'MOONSHOT_BASE_URL', 'https://api.moonshot.cn/v1',
+        'MOONSHOT_MODEL', 'kimi-k3.1-pro', reasoning_models=('kimi-k3.1-pro', 'kimi-k3.1-pro-highspeed', 'kimi-k3'),
+    ),
+    'qwen': Provider(
+        '通义千问 Qwen', 'DASHSCOPE_API_KEY', 'DASHSCOPE_BASE_URL', 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+        'DASHSCOPE_MODEL', 'qwen-plus',
+        additional_models=('qwen-flash', 'qwen-max', 'qwen3.7-plus', 'qwen3.8-flash', 'qwen4-max'),
+    ),
 }
 
 

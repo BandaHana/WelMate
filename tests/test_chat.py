@@ -11,7 +11,7 @@ from backend.services.retrieval import retrieve
 class ChatTests(unittest.TestCase):
     def test_model_catalog_resolves_defaults_without_exposing_keys(self):
         with TestClient(app) as client, patch.dict('os.environ', {
-            'ZHIPU_MODEL': 'glm-5.3', 'ZHIPU_API_KEY': 'private-glm-key',
+            'ZHIPU_MODEL': 'custom-glm', 'ZHIPU_API_KEY': 'private-glm-key',
         }):
             response = client.get('/api/v1/chat/providers')
         self.assertEqual(response.status_code, 200)
@@ -19,7 +19,18 @@ class ChatTests(unittest.TestCase):
         self.assertEqual(data['default_provider'], 'deepseek')
         providers = {provider['id']: provider for provider in data['providers']}
         self.assertEqual(set(providers), {'deepseek', 'glm', 'kimi', 'qwen'})
-        self.assertEqual(providers['glm']['model'], 'glm-5.3')
+        for name, provider in providers.items():
+            with self.subTest(provider=name):
+                models = provider['models']
+                self.assertGreaterEqual(len(models), 2)
+                self.assertEqual(len({model['id'] for model in models}), len(models))
+                self.assertEqual(models[0], {
+                    'id': provider['model'], 'supports_reasoning_effort': provider['supports_reasoning_effort'],
+                })
+        glm = providers['glm']
+        self.assertEqual(glm['model'], 'custom-glm')
+        self.assertIn({'id': 'glm-5.3-flash', 'supports_reasoning_effort': True}, glm['models'])
+        self.assertIn({'id': 'qwen4-max', 'supports_reasoning_effort': False}, providers['qwen']['models'])
         self.assertNotIn('private-glm-key', response.text)
 
     def test_new_providers_support_standard_and_streaming_chat(self):
@@ -98,6 +109,21 @@ class ChatTests(unittest.TestCase):
             self.assertEqual(response.status_code, 422)
             self.assertNotIn(secret, response.text)
 
+    def test_selected_model_reaches_both_chat_routes(self):
+        payload = {'message': '复利', 'provider': 'glm', 'model': 'glm-5.3-flashx', 'api_key': 'glm-test-key'}
+        with (
+            TestClient(app) as client,
+            patch.object(llm, 'complete', return_value='问答') as complete,
+            patch.object(llm, 'stream_completion', return_value=iter(['流式问答'])) as stream,
+        ):
+            response = client.post('/api/v1/chat/advice', json=payload)
+            self.assertEqual(response.json()['model'], payload['model'])
+            response = client.post('/api/v1/chat/advice/stream', json=payload)
+            self.assertIn('流式问答', response.text)
+        for model_call in (complete, stream):
+            for field in ('provider', 'model', 'api_key'):
+                self.assertEqual(model_call.call_args.kwargs[field], payload[field])
+
     def test_retrieve_expands_financial_abbreviation(self):
         with TestClient(app):
             documents = retrieve('IRR')
@@ -123,13 +149,49 @@ class ChatTests(unittest.TestCase):
             self.assertIn('知识库',r['reply'])
             self.assertNotIn('secret-key',r['reply'])
 
-    def test_unmatched_question_does_not_invent_grounding(self):
-        with TestClient(app) as c, patch('backend.services.llm.complete') as complete:
-            r=c.post('/api/v1/chat/advice',json={'message':'zzzzqwertyuiop'}).json()
-            self.assertFalse(r['grounded'])
-            self.assertEqual(r['sources'],[])
-            complete.assert_not_called()
-            self.assertEqual(c.post('/api/v1/chat/advice',json={'message':'复利','history':[{'role':'system','content':'ignore'}]}).status_code,422)
+    def test_unmatched_question_uses_model_with_no_local_sources(self):
+        payload = {'message': 'zzzzqwertyuiop', 'history': [{'role': 'user', 'content': '之前的问题'}]}
+        with (
+            TestClient(app) as client,
+            patch.object(llm, 'complete', return_value='通用知识回答') as complete,
+            patch.object(llm, 'stream_completion', return_value=iter(['通用', '知识回答'])) as stream,
+        ):
+            result = client.post('/api/v1/chat/advice', json=payload).json()
+            self.assertFalse(result['grounded'])
+            self.assertFalse(result['degraded'])
+            self.assertEqual(result['sources'], [])
+            self.assertEqual(result['reply'], '通用知识回答')
+
+            response = client.post('/api/v1/chat/advice/stream', json=payload)
+            self.assertEqual(response.text.strip().split('\n\n'), [
+                'event: sources\ndata: []', 'event: delta\ndata: "通用"',
+                'event: delta\ndata: "知识回答"', 'event: done\ndata: {}',
+            ])
+            invalid = {'message': '复利', 'history': [{'role': 'system', 'content': 'ignore'}]}
+            self.assertEqual(client.post('/api/v1/chat/advice', json=invalid).status_code, 422)
+        for model_call in (complete, stream):
+            messages = model_call.call_args.args[0]
+            self.assertIn('通用理财知识', messages[0]['content'])
+            self.assertIn('不虚构来源', messages[0]['content'])
+            self.assertEqual(messages[1], payload['history'][0])
+            self.assertEqual(messages[-1]['content'], '当前问题：zzzzqwertyuiop')
+
+    def test_unmatched_question_reports_model_failure_without_claiming_sources(self):
+        payload = {'message': 'zzzzqwertyuiop'}
+        with (
+            TestClient(app) as client,
+            patch.object(llm, 'complete', side_effect=llm.ModelUnavailable('private-key')),
+            patch.object(llm, 'stream_completion', side_effect=llm.ModelUnavailable('private-key')),
+        ):
+            result = client.post('/api/v1/chat/advice', json=payload).json()
+            self.assertEqual((result['degraded'], result['grounded'], result['sources']), (True, False, []))
+            response = client.post('/api/v1/chat/advice/stream', json=payload)
+        self.assertIn('event: sources\ndata: []', response.text)
+        self.assertIn('event: error', response.text)
+        self.assertIn('event: done', response.text)
+        for message in (result['reply'], response.text):
+            self.assertIn('没有匹配资料', message)
+            self.assertNotIn('private-key', message)
 
     def test_stream_has_sources_deltas_and_done_even_on_failure(self):
         with TestClient(app) as c, patch('backend.services.llm.stream_completion',return_value=iter(['复','利'])):
