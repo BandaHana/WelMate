@@ -30,7 +30,7 @@ uv run python main.py
 
 可选外部服务配置：
 
-- AI 问答：在「基础理财认知」打开「使用 AI 问答」并选择服务商。可在本地 `.env` 配置 Key，也可在页面临时输入。各服务商的会话独立保存。点击发送时，问题、当前会话上下文和检索到的资料会发给所选服务商。缺少有效 Key 或模型调用失败时，页面展示本地知识库内容。
+- AI 问答可在「基础理财认知」打开。先选服务商，再选模型。切换时页面会提示确认 API Key 的模型访问权限。各服务商的会话和页面输入的 Key 在当前会话内独立保留，同一家已授权的模型可共用 Key。也可以在本地 `.env` 配置。发送问题后先检索本地知识库，再由所选模型流式回答。检索有结果时展示来源，未命中时由模型按通用理财知识回答。缺少有效 Key 或模型调用失败时，仍可查看匹配到的本地资料。
 - `TUSHARE_TOKEN`：在本地 `.env` 填写已有 Token，并确认对应接口权限。日线、估值、公告等可能有不同权限，详见 [数据来源](docs/DATA_SOURCES.md)。真实成功调用尚未验收。
 
 | 服务商 | Key 环境变量 | 默认模型 | 可选覆盖 |
@@ -39,6 +39,8 @@ uv run python main.py
 | [智谱 GLM](https://docs.bigmodel.cn/cn/guide/models/vlm/glm-5.3-flash) | `ZHIPU_API_KEY` | `glm-5.3-flash` | `ZHIPU_MODEL`、`ZHIPU_BASE_URL` |
 | [Kimi](https://platform.kimi.com/docs/get-api-key) | `MOONSHOT_API_KEY` | `kimi-k3.1-pro` | `MOONSHOT_MODEL`、`MOONSHOT_BASE_URL` |
 | [通义千问 Qwen](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope) | `DASHSCOPE_API_KEY` | `qwen-plus` | `DASHSCOPE_MODEL`、`DASHSCOPE_BASE_URL` |
+
+服务商卡片使用本地 Logo 识别各平台。素材版权归各品牌所有。[DeepSeek 品牌素材](https://github.com/deepseek-ai/awesome-deepseek-integration/tree/main/docs/_logo%20svg) · [智谱官网图标](https://z-cdn.chatglm.cn/z-ai/static/logo.svg) · [Kimi 品牌素材](https://github.com/MoonshotAI/Branding-Guide) · [通义千问图标](https://github.com/Tongyi-MAI/Qwen-UI-Agent/blob/main/public/brand-logos/qwen.svg)
 
 Qwen 默认使用百炼北京地域的兼容地址，其他地域需配置与 Key 匹配的 `DASHSCOPE_BASE_URL`。Kimi 将历史对话作为本轮的文本上下文，以兼容 K3 系列的原生历史消息格式要求。[阿里云地址说明](https://help.aliyun.com/zh/model-studio/base-url) · [Kimi Chat Completions 说明](https://platform.kimi.com/docs/api/chat)
 
@@ -76,7 +78,7 @@ Qwen 默认使用百炼北京地域的兼容地址，其他地域需配置与 Ke
 | GET `/learning/progress`，PUT `/learning/progress/{card_id}` | 知识学习记录 |
 | GET `/learning/videos`、`/learning/videos/progress` | 视频索引及个人状态 |
 | PUT `/learning/videos/{bvid}/progress` | 可独立更新 `{completed?, favorite?, later?}` |
-| GET `/chat/providers` | 服务商、默认模型及推理程度选项 |
+| GET `/chat/providers` | 服务商、默认模型、可选模型列表及各模型的推理程度选项 |
 | POST `/chat/advice`、`/chat/advice/stream` | 问答：`message` 与可选 `provider/level/history/model/api_key/reasoning_effort`。`provider` 默认为 `deepseek` |
 | GET `/simulation/cases`、`/simulation/cases/{id}` | 题面及主题/难度筛选 |
 | POST `/simulation/answer` | `{case_id, choice, fact_choice, reason_choice, attempt_id}`，重试复用 UUID |

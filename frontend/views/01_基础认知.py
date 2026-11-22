@@ -1,18 +1,20 @@
 """模块1: 基础理财认知 - 半引导式AI知识学习 + AI 智能问答"""
 
 import sys
+from base64 import b64encode
 from pathlib import Path
 
 import streamlit as st
 from frontend import api_client as httpx
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from components import LEVEL_META, get_user_level  # noqa: E402
+from components import get_user_level  # noqa: E402
 
 from frontend.config import api_url
 LEARNING_API = api_url("learning")
 CHAT_API = api_url("chat")
 REASONING_LEVELS = {"低": "low", "高": "high", "最高": "max"}
+PROVIDER_LOGO_DIR = Path(__file__).resolve().parents[1] / "assets" / "ai-providers"
 
 _user_level = get_user_level()
 
@@ -45,139 +47,192 @@ def _open_card(card_id):
     st.rerun()
 
 
+def _render_ai_sources(sources):
+    if not sources:
+        st.caption("未引用本地知识库资料")
+    for number, source in enumerate(sources, 1):
+        st.caption(f"[{number}] {source['id']} · {source['title']} · {source['source']}")
+
+
 def _render_ai_assistant():
-    st.subheader("AI 智能问答")
-    # ── AI 对话状态 ──
-    if "ai_enabled" not in st.session_state:
-        st.session_state.ai_enabled = False
-    if "ai_expander" not in st.session_state:
-        st.session_state.ai_expander = False  # 对话区折叠状态
-
     def _submit_question():
-        st.session_state.ai_expander = True
-        st.session_state.ai_pending_question = st.session_state.ai_question.strip()
+        question = st.session_state.ai_question.strip()
+        st.session_state.ai_pending_question = question
         st.session_state.ai_question = ""
+        if question:
+            st.session_state.pop("ai_check_key", None)
 
-    if not st.session_state.ai_enabled:
-        if st.button("使用 AI 问答", type="primary", width="stretch"):
-            st.session_state.ai_enabled = True
-            st.rerun()
-    else:
-        try:
-            response = httpx.get(f"{CHAT_API}/providers", timeout=5)
-            response.raise_for_status()
-            catalog = response.json()
-            providers = {provider['id']: provider for provider in catalog['providers']}
-            provider_ids = list(providers)
-            default_index = provider_ids.index(catalog['default_provider'])
-        except Exception:
-            st.warning("暂时无法读取模型选项，可以继续使用知识搜索。")
-            return
+    def _remind_key_check():
+        st.session_state.ai_check_key = True
 
-        provider_id = st.selectbox(
+    st.subheader("AI 智能问答")
+    try:
+        response = httpx.get(f"{CHAT_API}/providers", timeout=5)
+        response.raise_for_status()
+        catalog = response.json()
+        providers = {provider['id']: provider for provider in catalog['providers']}
+        provider_ids = list(providers)
+        default_index = provider_ids.index(catalog['default_provider'])
+    except Exception:
+        st.warning("暂时无法读取模型选项，可以继续使用上方的知识搜索。")
+        return
+
+    provider_icons = {
+        path.stem: f"![](data:image/svg+xml;base64,{b64encode(path.read_bytes()).decode('ascii')})"
+        for path in PROVIDER_LOGO_DIR.glob("*.svg")
+    }
+    with st.container(key="ai_provider_cards", border=True):
+        provider_id = st.radio(
             "AI 服务商", provider_ids, index=default_index, key="ai_provider",
-            format_func=lambda name: providers[name]['label'],
+            format_func=lambda name: f"{provider_icons.get(name, '')} {providers[name]['label']}".lstrip(),
+            horizontal=True, on_change=_remind_key_check, width="stretch",
         )
-        provider = providers[provider_id]
-        st.caption(f"当前模型 · {provider['model']}")
-        # DeepSeek 沿用当前会话的记录，其他服务商各自保留上下文。
-        suffix = "" if provider_id == catalog['default_provider'] else f"_{provider_id}"
-        history = st.session_state.setdefault(f"ai_chat_history{suffix}", [])
-        history_sources = st.session_state.setdefault(f"ai_sources{suffix}", {})
-        # ── 对话记录：可折叠（AI 回复后自动展开，可手动收起成一个小框）──
-        if history:
-            with st.expander("AI 对话记录", key="ai_expander", on_change="rerun"):
-                # 内置滑动窗口：对话在固定高度内滚动，页面不会被撑高
-                with st.container(height=360, border=True):
-                    for idx, (role, content) in enumerate(history):
-                        with st.chat_message(role):
-                            st.markdown(content)
-                            for number, source in enumerate(history_sources.get(idx, []), 1):
-                                st.caption(f"[{number}] {source['id']} · {source['title']} · {source['source']}")
+    provider = providers[provider_id]
+    models = {model['id']: model for model in provider.get('models', ())}
+    if not models:
+        models = {provider['model']: provider}
+    model_ids = list(models)
 
-        # ── API Key + 推理程度 + 问题输入 ──
-        saved_keys = st.session_state.setdefault("ai_provider_keys", {})
-        with st.form("ai_question_form", border=False):
+    # DeepSeek 沿用当前会话的记录，其他服务商各自保留上下文。
+    suffix = "" if provider_id == catalog['default_provider'] else f"_{provider_id}"
+    selected_models = st.session_state.setdefault("ai_selected_models", {})
+    previous_model = selected_models.get(provider_id)
+    saved_keys = st.session_state.setdefault("ai_provider_keys", {})
+    with st.container(key="ai_connection_panels"):
+        model_column, key_column = st.columns([3, 2], gap="small", border=True)
+        with model_column.container(key="ai_model_cards"):
+            model_id = st.radio(
+                "AI 模型", model_ids, index=model_ids.index(previous_model) if previous_model in models else 0,
+                key=f"ai_model_{provider_id}", horizontal=True, on_change=_remind_key_check,
+                width="stretch",
+            )
+        selected_models[provider_id] = model_id
+        with key_column:
             api_key = st.text_input(
                 f"{provider['label']} API Key",
                 value=saved_keys.get(provider_id, ""),
                 type="password",
+                placeholder="留空使用后端配置",
                 key=f"ai_api_key{suffix}",
-                help=f"留空使用后端配置 {provider['api_key_env']}。",
+                help=f"使用后端配置 {provider['api_key_env']} 时可留空。同一服务商的 Key 可用于已授权的模型。",
             )
-            reasoning_label = None
-            if provider['supports_reasoning_effort']:
-                reasoning_label = st.selectbox(
-                    "推理程度",
-                    list(REASONING_LEVELS),
-                    index=1 if provider_id == catalog['default_provider'] else 0,
-                    key=f"ai_reasoning{suffix}",
-                )
+            if st.session_state.get("ai_check_key"):
+                st.info(f"已切换到 {model_id}。请确认 {provider['label']} API Key 有权访问该模型，需要时可在此更换。")
+        saved_keys[provider_id] = api_key
 
-            ai_q_col, ai_b_col = st.columns([5, 1])
-            with ai_q_col:
-                st.text_input(
-                    "输入你的金融问题",
-                    placeholder="例如：怎么开始理财？",
-                    label_visibility="collapsed",
-                    key="ai_question",
-                )
-            with ai_b_col:
-                ai_send = st.form_submit_button(
-                    "发送",
-                    type="primary",
-                    width="stretch",
-                    on_click=_submit_question,
-                )
+    history = st.session_state.setdefault(f"ai_chat_history{suffix}", [])
+    history_sources = st.session_state.setdefault(f"ai_sources{suffix}", {})
+    st.markdown("#### AI 对话记录")
+    transcript = st.container(height=360, border=True, key="ai_transcript", autoscroll=True)
+    with transcript:
+        empty_history = st.empty()
+        if not history:
+            empty_history.caption("还没有对话。输入你的理财问题开始。")
+        for idx, (role, content) in enumerate(history):
+            with st.chat_message(role):
+                st.markdown(content)
+                if role == "assistant":
+                    _render_ai_sources(history_sources.get(idx, []))
 
-        if ai_send and (ai_question := st.session_state.pop("ai_pending_question", "")):
-            api_key = api_key.strip()
-            saved_keys[provider_id] = api_key
-            payload = {
-                "message": ai_question,
-                "provider": provider_id,
-                "level": _user_level or "",
-                "history": [{"role": role, "content": content[:8000]} for role, content in history[-12:]],
-            }
-            if reasoning_label is not None:
-                payload["reasoning_effort"] = REASONING_LEVELS[reasoning_label]
-            if api_key:
-                payload["api_key"] = api_key
+    with st.form("ai_question_form", border=False):
+        reasoning_label = None
+        if models[model_id]['supports_reasoning_effort']:
+            reasoning_label = st.selectbox(
+                "推理程度",
+                list(REASONING_LEVELS),
+                index=1 if provider_id == catalog['default_provider'] else 0,
+                key=f"ai_reasoning{suffix}",
+            )
 
-            history.append(("user", ai_question))
-            sources = []
-            try:
-                reply = st.write_stream(httpx.stream_chat(f"{CHAT_API}/advice/stream", payload, sources))
-            except Exception:
-                reply = "AI 问答暂不可用，请检查连接或稍后重试。"
-            history_sources[len(history)] = sources
-            history.append(("assistant", reply))
-            st.rerun()
+        ai_q_col, ai_b_col = st.columns([5, 1])
+        with ai_q_col:
+            st.text_input(
+                "输入你的金融问题",
+                placeholder="例如：怎么开始理财？",
+                label_visibility="collapsed",
+                key="ai_question",
+            )
+        with ai_b_col:
+            ai_send = st.form_submit_button(
+                "发送",
+                type="primary",
+                width="stretch",
+                on_click=_submit_question,
+            )
+
+    if ai_send and (ai_question := st.session_state.pop("ai_pending_question", "")):
+        api_key = api_key.strip()
+        payload = {
+            "message": ai_question,
+            "provider": provider_id,
+            "model": model_id,
+            "level": _user_level or "",
+            "history": [{"role": role, "content": content[:8000]} for role, content in history[-12:]],
+        }
+        if reasoning_label is not None:
+            payload["reasoning_effort"] = REASONING_LEVELS[reasoning_label]
+        if api_key:
+            payload["api_key"] = api_key
+
+        empty_history.empty()
+        sources = []
+        with transcript:
+            with st.chat_message("user"):
+                st.markdown(ai_question)
+            with st.chat_message("assistant"):
+                try:
+                    reply = st.write_stream(httpx.stream_chat(f"{CHAT_API}/advice/stream", payload, sources))
+                except Exception:
+                    reply = "AI 问答暂不可用，请检查连接或稍后重试。"
+                    st.markdown(reply)
+                _render_ai_sources(sources)
+        history.append(("user", ai_question))
+        history_sources[len(history)] = sources
+        history.append(("assistant", reply))
 
 
-# ═══════════ 顶部：标题（左） + AI 智能问答（右，搜索框样式，对话后展开） ═══════════
-top_left, top_right = st.columns([1, 1], gap="medium")
-
-with top_left:
-    st.title("基础理财认知")
-    if _user_level and _user_level in LEVEL_META:
-        _m = LEVEL_META[_user_level]
-        st.markdown(
-            f"> {_m['emoji']} 当前等级 **{_user_level} · {_m['label']}**"
-        )
-    else:
-        st.markdown("> 半引导式 AI 知识学习 · 知识源自经典理财教材")
-
-with top_right:
-    _render_ai_assistant()
-
-st.divider()
-
-# ═══════════ 下方：今日推荐学习 + 知识库检索（原有内容） ═══════════
+with st.container(key="learning_header"):
+    title, ask_ai = st.columns([3, 1], gap="small", vertical_alignment="center")
+    title.title("基础理财认知")
+    ai_enabled = st.session_state.get("ai_enabled", False)
+    if ask_ai.button(
+        "收起问答" if ai_enabled else "AI 智能问答",
+        key="ai_toggle",
+        type="secondary" if ai_enabled else "primary",
+        width="stretch",
+    ):
+        st.session_state.ai_enabled = not ai_enabled
+        st.rerun()
 
 # ── 初始化会话状态 ──
 if "chat_history" not in st.session_state:
     st.session_state.chat_history = []  # 页面最下方最多保留一次问答记录 [(role, content), ...]
+
+# ── 知识库检索对话框 ──
+with st.form("kb_search_form", border=False):
+    chat_col, btn_col = st.columns([5, 1.25], gap="small")
+    with chat_col:
+        user_input = st.text_input("输入你感兴趣的理财知识点", placeholder="例如：复利、资产配置、基金定投……", label_visibility="collapsed")
+
+    with btn_col:
+        send = st.form_submit_button("搜索知识", type="primary", use_container_width=True)
+
+if send and user_input.strip():
+    with st.spinner("正在查询知识库……"):
+        try:
+            resp = httpx.get(f'{LEARNING_API}/search',params={'keyword':user_input.strip()},timeout=10)
+            resp.raise_for_status()
+            search_data=resp.json()
+            st.session_state.kb_results=search_data['results']
+            st.session_state.kb_suggestions=search_data['suggestions']
+            data = search_data['results'][0] if search_data['results'] else {'title':'未找到可靠匹配','content':'可尝试下方建议知识点。'}
+        except Exception as e:
+            data = {"title": "请求失败", "content": f"无法连接后端服务：{e}"}
+    _show_knowledge(data, user_input.strip())
+    st.rerun()
+
+if ai_enabled:
+    _render_ai_assistant()
 
 # ── 获取推荐选项（存 session_state，只有点「换一批」才刷新） ──
 def _fetch_recommend():
@@ -197,8 +252,11 @@ except Exception:
 _review = st.session_state.pop('review_theme', None)
 if _review in themes:
     st.session_state.learning_theme = _review
-st.selectbox("学习主题", ["全部"] + themes, key="learning_theme")
-st.caption('优先推荐未学、近期未展示且适合当前等级的内容；近期案例薄弱主题优先。')
+with st.container(key="recommend_controls"):
+    heading, theme_field, refresh = st.columns([2, 2, 1], gap="small", vertical_alignment="bottom")
+    heading.subheader("推荐学习")
+    theme_field.selectbox("学习主题", ["全部"] + themes, key="learning_theme")
+    refresh_requested = refresh.button("换一批", type="tertiary")
 if _review:
     try:
         related = httpx.get(f'{LEARNING_API}/related',params={'theme':_review,'level':_user_level or ''},timeout=5)
@@ -214,70 +272,27 @@ if st.session_state.get("recommend_signature") != _signature:
     st.session_state.shown_topic_ids = []
     st.session_state.recommend_signature = _signature
 
-if "recommend_topics" not in st.session_state or not st.session_state.recommend_topics:
+if refresh_requested or not st.session_state.get("recommend_topics"):
     with st.spinner("正在为你推荐学习话题……"):
         st.session_state.recommend_topics = _fetch_recommend()
 
-# ── 推荐选项卡片 + 换一批按钮 ──
-rec_hdr = st.columns([5, 1], gap="small", vertical_alignment="center")
-with rec_hdr[0]:
-    st.subheader("推荐学习")
-with rec_hdr[1]:
-    if st.button("换一批", use_container_width=True):
-        with st.spinner("换一批中……"):
-            st.session_state.recommend_topics = _fetch_recommend()
-
-st.markdown(
-    """
-    <style>
-    button[data-testid="stBaseButton-tertiary"],
-    button[data-testid="stBaseButton-tertiary"] p,
-    button[kind="tertiary"],
-    button[kind="tertiary"] p {
-        font-weight: 700 !important;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
 recommend_topics = st.session_state.recommend_topics
 if not recommend_topics:
-    st.warning("暂时没有推荐内容。请确认后端已启动：在项目目录运行 `uv run python main.py` 后刷新页面。")
-cols = st.columns(3)
-for i, topic in enumerate(recommend_topics):
-    with cols[i]:
-        with st.container(border=True):
-            if st.button(topic["title"], key=f"rec_{i}", type="tertiary", use_container_width=True):
-                _show_knowledge(topic, f"我想学习：{topic['title']}")
-                st.rerun()
-
-st.divider()
-
-# ── 知识库检索对话框 ──
-st.subheader("输入你感兴趣的理财知识点")
-
-with st.form("kb_search_form", border=False):
-    chat_col, btn_col = st.columns([5, 1])
-    with chat_col:
-        user_input = st.text_input("输入你感兴趣的理财知识点", placeholder="例如：复利、资产配置、基金定投……", label_visibility="collapsed")
-
-    with btn_col:
-        send = st.form_submit_button("发送", type="primary", use_container_width=True)
-
-if send and user_input.strip():
-    with st.spinner("正在查询知识库……"):
-        try:
-            resp = httpx.get(f'{LEARNING_API}/search',params={'keyword':user_input.strip()},timeout=10)
-            resp.raise_for_status()
-            search_data=resp.json()
-            st.session_state.kb_results=search_data['results']
-            st.session_state.kb_suggestions=search_data['suggestions']
-            data = search_data['results'][0] if search_data['results'] else {'title':'未找到可靠匹配','content':'可尝试下方建议知识点。'}
-        except Exception as e:
-            data = {"title": "请求失败", "content": f"无法连接后端服务：{e}"}
-    _show_knowledge(data, user_input.strip())
-    st.rerun()
+    st.info("当前主题暂无推荐内容，可调整主题或搜索知识点。")
+else:
+    with st.container(key="recommend_cards"):
+        columns = st.columns(len(recommend_topics), gap="small", border=True)
+        for i, (column, topic) in enumerate(zip(columns, recommend_topics)):
+            with column:
+                if st.button(topic["title"], key=f"rec_{i}", type="tertiary", width="stretch"):
+                    _show_knowledge(topic, f"我想学习：{topic['title']}")
+                    st.rerun()
+                summary = (topic.get("summary") or "").split("。", 1)[0]
+                if summary:
+                    st.write(summary[:54] + ("…" if len(summary) > 54 else "。"))
+                metadata = " · ".join(value for value in (topic.get("difficulty"), topic.get("module_theme")) if value)
+                if metadata:
+                    st.caption(metadata)
 
 for suggestion in st.session_state.get('kb_suggestions',[]):
     if st.button('学习：'+suggestion,key='suggest_'+suggestion):
@@ -304,10 +319,10 @@ learned_card_ids = {record["card_id"] for record in progress["records"]} if prog
 # ── 学习记录展示 ──
 for i, (role, payload) in enumerate(st.session_state.chat_history):
     if role == "user":
-        st.chat_message("user").write(payload)
+        st.caption(payload)
         continue
 
-    with st.chat_message("assistant"):
+    with st.container(border=True):
         if not isinstance(payload, dict):
             st.write(payload)
             continue

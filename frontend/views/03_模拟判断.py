@@ -50,25 +50,38 @@ hint = st.session_state.pop('case_theme', None)
 if hint in themes:
     st.session_state.case_theme_filter = hint
     reset_case_difficulty()
-theme = st.selectbox('案例主题',themes,key='case_theme_filter')
-difficulty = st.selectbox('案例难度', ['全部'] + sorted({c['difficulty'] for c in cases}), key='case_difficulty_filter')
-filtered = [c for c in cases if (theme=='全部' or c['theme']==theme) and (difficulty=='全部' or c['difficulty']==difficulty)]
-if filtered:
-    case = st.selectbox('选择案例',filtered,format_func=lambda c:c['title'])
+with st.container(key='case_filters'):
+    theme_col, difficulty_col, case_col = st.columns([1, 0.85, 2], gap='small')
+    theme = theme_col.selectbox('案例主题', themes, key='case_theme_filter')
+    difficulty = difficulty_col.selectbox('案例难度', ['全部'] + sorted({c['difficulty'] for c in cases}), key='case_difficulty_filter')
+    filtered = [c for c in cases if (theme=='全部' or c['theme']==theme) and (difficulty=='全部' or c['difficulty']==difficulty)]
+    case = case_col.selectbox('选择案例', filtered, format_func=lambda c: c['title'])
+if case is not None:
     key = f"case_{case['id']}"
     state = st.session_state.setdefault(key, {'attempt_id':str(uuid4()),'feedback':None})
-    st.caption(f"判断日期：{case['decision_at']} · {case['difficulty']} · {'历史资料练习' if case['historical'] else '教学假设'}")
-    st.markdown(case['background'])
-    st.info(case['known_information'])
-    for s in case['sources']:
-        st.link_button(f"{s['title']}（{s['published']}）",s['url'])
-    st.caption('评分：判断 4 分、事实识别 3 分、判断依据与风险意识 3 分。')
+    with st.container(border=True):
+        case_kind = '历史资料练习' if case['historical'] else '教学假设'
+        metadata = f"{case_kind} · {case['difficulty']}"
+        if case['historical']:
+            metadata += f" · 判断日期 {case['decision_at']}"
+        st.caption(metadata)
+        st.markdown('**情境**')
+        st.write(case['background'])
+        if case['known_information'] != case['background']:
+            st.markdown('**已知资料**')
+            st.write(case['known_information'])
+        for source in case['sources']:
+            st.link_button(f"{source['title']}（{source['published']}）", source['url'], type='tertiary')
+    st.subheader('作答')
     with st.form(f'{key}_form'):
         disabled = state['feedback'] is not None
+        st.markdown('**判断 · 4 分**')
         choice = st.radio(case['question'],case['options'],format_func=lambda o:f"{o['key']}. {o['label']}",index=None,disabled=disabled)
+        st.markdown('**事实识别 · 3 分**')
         fact = st.radio(case['fact_question'],case['fact_options'],format_func=lambda o:f"{o['key']}. {o['label']}",index=None,disabled=disabled)
+        st.markdown('**判断依据与风险意识 · 3 分**')
         reason = st.radio(case['reason_question'],case['reason_options'],format_func=lambda o:f"{o['key']}. {o['label']}",index=None,disabled=disabled)
-        send = st.form_submit_button('提交判断',disabled=disabled)
+        send = st.form_submit_button('提交判断', type='primary', disabled=disabled)
     if send:
         if any(x is None for x in (choice,fact,reason)):
             st.warning('请完成判断、事实识别和主要依据三项选择。')

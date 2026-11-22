@@ -17,7 +17,8 @@ wheels/
 *.db
 
 # Streamlit
-.streamlit/
+.streamlit/*
+!.streamlit/config.toml
 
 # MacOS
 .DS_Store

@@ -8,30 +8,49 @@ from frontend.config import api_url
 from frontend.pathways import topic_links
 
 URL=api_url('decision')
+QUOTE_STATUS = {'daily_close': '日线收盘', 'closed_day': '非交易日', 'suspended': '停牌', 'unavailable': '资料缺失'}
+QUOTE_DELIVERY = {'network': '数据源', 'cache': '缓存', 'stale_cache': '旧缓存', 'none': '未获取'}
 
 
 def show_stock_quote(quote, *, include_volume=False):
-    st.subheader(f"{quote['name']}（{quote['symbol']}）")
-    st.info(quote['message'])
-    st.caption(f"状态：{quote['status']} · 获取方式：{quote['delivery']} · 来源：{quote['source']}")
-    st.link_button('数据源字段说明', quote['source_url'])
-    if quote.get('price') is not None:
-        st.metric(f"{quote['as_of']} 收盘价", quote['price'])
-        st.caption(f"获取时间：{quote.get('fetched_at') or '未知'}")
-        fields = [('change_pct', '该交易日涨跌幅（%）'), ('pe_ttm', '滚动市盈率'), ('pb', '市净率')]
-        if include_volume:
-            fields.extend([
-                ('volume_lots', '成交量（手）'),
-                ('volume_change_pct', '相对前一有数据交易日成交量变化（%）'),
-            ])
-        for field, label in fields:
-            value = quote.get(field)
-            st.write(f"{label}：{value if value is not None else '资料缺失'}")
-        st.caption('涨跌幅以资料中的除权昨收为基准。市盈率和市净率需要结合行业、利润质量与报告口径，亏损时常规 PE 比较不适用。')
-        if include_volume:
-            st.caption('成交量变化只描述量的变化，不证明资金方向。')
-    for warning in quote.get('warnings', []):
-        st.warning(warning)
+    key = 'quote_card_search' if include_volume else 'quote_card_watchlist'
+    with st.container(border=True, key=key):
+        st.subheader(f"{quote['name']}（{quote['symbol']}）")
+        price = quote.get('price')
+        if price is not None:
+            close_col, change_col, pe_col, pb_col = st.columns(4, gap='small')
+            close_col.metric('收盘价', price)
+            change = quote.get('change_pct')
+            change_col.metric('涨跌幅', f'{change:+.2f}%' if change is not None else '资料缺失')
+            for column, field, label in ((pe_col, 'pe_ttm', '滚动市盈率（PE）'), (pb_col, 'pb', '市净率（PB）')):
+                value = quote.get(field)
+                column.metric(label, value if value is not None else '资料缺失')
+
+        status = QUOTE_STATUS.get(quote['status'], quote['status'])
+        delivery = QUOTE_DELIVERY.get(quote['delivery'], quote['delivery'])
+        metadata = [f'来源 {quote["source"]}', status, delivery]
+        if quote.get('as_of'):
+            metadata.insert(0, f'交易日期 {quote["as_of"]}')
+        st.caption(' · '.join(metadata))
+        if price is None:
+            st.info(quote['message'])
+        elif quote['delivery'] == 'stale_cache':
+            st.warning(quote['message'])
+        else:
+            st.caption(quote['message'])
+        st.link_button('数据源字段说明', quote['source_url'], type='tertiary')
+        for warning in quote.get('warnings', []):
+            st.warning(warning)
+
+        if price is not None:
+            with st.expander('成交量与指标口径' if include_volume else '指标口径'):
+                st.caption(f"获取时间：{quote.get('fetched_at') or '未知'}")
+                if include_volume:
+                    for field, label in [('volume_lots', '成交量（手）'), ('volume_change_pct', '相对前一有数据交易日成交量变化（%）')]:
+                        value = quote.get(field)
+                        st.write(f"{label}：{value if value is not None else '资料缺失'}")
+                    st.caption('成交量变化用于描述交易活跃度。')
+                st.caption('涨跌幅以除权昨收为基准。比较 PE/PB 时应核对行业、利润质量和报告口径，亏损时常规 PE 比较不适用。')
 
 
 def prefill_metrics(quote):
@@ -72,7 +91,7 @@ with report_tab:
         source=st.text_input('报告来源',value='用户提供研报文本')
         upload=st.file_uploader('上传研报文本',type=['txt','md'])
         content=st.text_area('研报正文',height=200,max_chars=50000)
-        send=st.form_submit_button('解析研报')
+        send=st.form_submit_button('解析研报', type='primary')
     if send:
         try:
             if upload and upload.size > 200000:
@@ -120,7 +139,7 @@ with metrics_tab:
         for key,label in [('price','价格'),('change_pct','涨跌幅（%）'),('pe','市盈率'),('industry_pe','行业市盈率'),('roe','ROE（%）'),('debt_ratio','资产负债率（%）')]:
             values[key]=st.number_input(label,value=None,step=.1,key=f'metric_{key}')
         shares=None
-        send=st.form_submit_button('核对指标')
+        send=st.form_submit_button('核对指标', type='primary')
     if send:
         try:
             payload=dict(symbol=symbol,name=name,source=source,as_of=as_of.isoformat(),shares=shares,**values)
@@ -159,10 +178,10 @@ with watch_tab:
         if watch['items']:
             st.dataframe(watch['items'],hide_index=True)
             selected=st.selectbox('选择关注标的',watch['items'],format_func=lambda r:f"{r['name']}（{r['symbol']}）")
-            if st.button('查看关注标的资料'):
+            if st.button('查看关注标的资料', type='primary'):
                 response=api.get(f"{URL}/stocks/{selected['symbol']}",timeout=60);response.raise_for_status()
                 st.session_state.stock_result=response.json();st.rerun()
-            if st.button('移除关注'):
+            if st.button('移除关注', type='tertiary'):
                 response=api.delete(f"{URL}/watchlist/{selected['symbol']}",timeout=10);response.raise_for_status();st.rerun()
             loaded=st.session_state.get('stock_result',{})
             if loaded.get('symbol')==selected['symbol']:
@@ -172,10 +191,10 @@ with watch_tab:
             st.dataframe(watch['recent_views'],hide_index=True)
     except Exception:st.error('关注记录暂时无法加载，请重试。')
 with stock_tab:
-    st.caption('主动查询时访问外部数据。收盘日线按原始日期展示，Token 在本地 .env 配置。')
-    with st.form('stock_search'):
-        keyword=st.text_input('股票代码或名称',placeholder='例如：600519、贵州茅台')
-        search=st.form_submit_button('查询股票')
+    with st.form('stock_search', border=False):
+        field, action = st.columns([4, 1.15], gap='small', vertical_alignment='bottom')
+        keyword = field.text_input('股票代码或名称', placeholder='例如：600519、贵州茅台')
+        search = action.form_submit_button('查询股票', type='primary', width='stretch')
     if search:
         st.session_state.pop('stock_result',None)
         st.session_state.pop('stock_announcements',None)
