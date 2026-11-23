@@ -21,10 +21,10 @@ KNOWLEDGE_JSONL = (
     CURRENT_DIR.parent / "learning" / "knowledge_base" / "all_knowledge_base.jsonl"
 )
 
-# 选项标记：A. / A．/ A) / A）/ A、  五种写法
-OPTION_RE = re.compile(r"([A-D])[\.．)）、]")
-# 答案以字母开头（后接标点/空白/字符串末尾）
-ANSWER_LETTER_RE = re.compile(r"^\s*([A-D])(?=[\.．)）、\s]|$)")
+# 选项标记：（A）/ (A) / A. / A．/ A) / A）/ A、
+OPTION_RE = re.compile(r"(?:[（(]([A-D])[）)]|(?<![A-Za-z])([A-D])[\.．)）、])")
+# 答案以（A）/(A) 或字母开头（后接标点/空白/字符串末尾）
+ANSWER_LETTER_RE = re.compile(r"^\s*[（(]?([A-D])(?=[）)\.．)、\s]|$)")
 
 # 难度数值化，用于回退
 LEVEL_ORDER = ["L1", "L1.5", "L2", "L2.5", "L3"]
@@ -86,7 +86,7 @@ def _parse_question(
     # 找出题干中所有选项标记（按出现顺序，去重）
     seen: list[str] = []
     for m in OPTION_RE.finditer(question_text):
-        letter = m.group(1)
+        letter = m.group(1) or m.group(2)
         if letter not in seen:
             seen.append(letter)
     if len(seen) < 3:
@@ -104,7 +104,7 @@ def _parse_question(
     first_match = None
     markers: list[tuple[str, int, int]] = []
     for mm in OPTION_RE.finditer(question_text):
-        letter = mm.group(1)
+        letter = mm.group(1) or mm.group(2)
         if any(l == letter for l, _, _ in markers):
             continue
         markers.append((letter, mm.start(), mm.end()))

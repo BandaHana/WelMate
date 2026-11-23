@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52">
+  <defs>
+    <linearGradient id="welmate-mark-fill" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#ce596a"/>
+      <stop offset="1" stop-color="#a3324a"/>
+    </linearGradient>
+  </defs>
+  <rect width="52" height="52" rx="15" fill="url(#welmate-mark-fill)"/>
+  <rect x=".75" y=".75" width="50.5" height="50.5" rx="14.25"
+        fill="none" stroke="white" stroke-opacity=".22"/>
+  <path d="M11.5 20 18.5 35 25.5 26.5 32 33.5 40.5 16.5m-7 .5 7-.5 1 7"
+        fill="none" stroke="#fffafb" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List
 
 from sqlalchemy.orm import Session, aliased
@@ -150,18 +151,28 @@ def get_counts() -> Dict[str, int]:
 
 # ── 渲染（DB 记录 dict → .chat 返回形状）──
 
+def _plain_summary(text: str) -> str:
+    cleaned = re.sub(r"(?m)^\s*(?:[-*>]+|\d+\.)\s*", "", text or "")
+    cleaned = re.sub(r"[*_`#~]+", "", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned
+
+
 def render_card(card: Dict[str, Any]) -> Dict[str, Any]:
-    """把知识卡片渲染成 .chat 接口的 TopicResponse 形状（title/summary/content）"""
-    parts = [card.get("plain_definition", "")]
+    """把知识卡片渲染成支持 Markdown 排版的 TopicResponse 形状（title/summary/content）"""
+    plain_definition = (card.get("plain_definition") or "").strip()
+    parts: List[str] = []
+    if plain_definition:
+        parts.append(f"### 核心定义\n\n{plain_definition}")
 
     if card.get("example"):
-        parts.append(f"\n**示例**：{card['example']}")
+        parts.append(f"### 通俗示例\n\n{card['example'].strip()}")
     if card.get("detail"):
-        parts.append(f"\n**深度解析**：{card['detail']}")
+        parts.append(f"### 深度解析\n\n{card['detail'].strip()}")
     if card.get("common_misconception"):
-        parts.append(f"\n**常见误区**：{card['common_misconception']}")
-    if card.get("domestic_mapping"):
-        parts.append(f"\n**国内实践对照**：{card['domestic_mapping']}")
+        parts.append(f"### 常见误区\n\n{card['common_misconception'].strip()}")
+    if card.get("official_override"):
+        parts.append(f"> **现行口径提示**：{card['official_override'].strip()}")
 
     quiz_question = ""
     quiz_answer = ""
@@ -169,17 +180,17 @@ def render_card(card: Dict[str, Any]) -> Dict[str, Any]:
 
     quiz = card.get("quiz")
     if isinstance(quiz, dict) and quiz.get("question"):
-        quiz_question = quiz["question"]
-        quiz_answer = quiz.get("answer", "")
-        quiz_explanation = quiz.get("explanation", "")
-        parts.append(f"\n**测验**：{quiz_question}")
+        quiz_question = quiz["question"].strip()
+        quiz_answer = (quiz.get("answer") or "").strip()
+        quiz_explanation = (quiz.get("explanation") or "").strip()
+        parts.append(f"### 随堂测验\n\n{quiz_question}")
 
     theory_source = card.get("theory_source", "")
 
     return {
         "id": card.get("id", ""),
         "title": card.get("title", "(未命名)"),
-        "summary": card.get("plain_definition", ""),
+        "summary": _plain_summary(plain_definition),
         "content": "\n\n".join(parts),
         "difficulty": card.get("difficulty", ""),
         "module_theme": card.get("module_theme", ""),
@@ -195,12 +206,13 @@ def render_card(card: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def render_qa(qa: Dict[str, Any]) -> Dict[str, Any]:
-    """把问答对渲染成 .chat 接口的 TopicResponse 形状"""
+    """把问答对渲染成支持 Markdown 排版的 TopicResponse 形状"""
+    answer = (qa.get("answer") or "").strip()
     return {
         "id": qa.get("id", ""),
         "title": qa.get("question", "(未命名)"),
-        "summary": qa.get("answer", "")[:80],
-        "content": qa.get("answer", ""),
+        "summary": _plain_summary(answer)[:80],
+        "content": answer,
         "difficulty": "",
         "module_theme": "",
         "quiz_question": "",

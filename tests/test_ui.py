@@ -3,9 +3,11 @@ from datetime import date
 from unittest.mock import patch
 from uuid import uuid4
 from urllib.parse import urlsplit
+import httpx
 from streamlit.testing.v1 import AppTest
 from tests.test_api import app, TestClient
 from backend.modules.learning.topics import TOPICS
+from frontend.config import api_url
 
 
 class UITests(unittest.TestCase):
@@ -40,12 +42,17 @@ class UITests(unittest.TestCase):
             return at
 
     def test_learning_and_video_pages_render(self):
-        self.assertFalse(self.run_page(None).error)
+        learning = self.run_page(None)
+        self.assertFalse(learning.error)
+        self.assertFalse(learning.sidebar.get('page_link'))
+        self.assertEqual([link.proto.label for link in learning.get('page_link')], [
+            '基础理财认知', '进阶理财学习', '模拟案例判断', '理财决策辅助',
+        ])
         self.assertFalse(self.run_page('views/02_进阶学习.py').error)
 
     def test_retest_opens_dialog_without_clearing_current_level(self):
         def action(at):
-            next(b for b in at.sidebar.button if b.label == '重新测试').click().run(timeout=15)
+            next(b for b in at.button if b.label == '重新测试').click().run(timeout=15)
             at.run(timeout=15)
             self.assertTrue(any(b.label == '开始测试' for b in at.button))
             next(b for b in at.button if b.label == '暂不测试，先随便看看').click().run(timeout=15)
@@ -54,7 +61,7 @@ class UITests(unittest.TestCase):
             self.assertFalse(any(b.label == '开始测试' for b in at.button))
             self.assertEqual(at.session_state['user_level'], 'L2')
 
-            next(b for b in at.sidebar.button if b.label == '重新测试').click().run(timeout=15)
+            next(b for b in at.button if b.label == '重新测试').click().run(timeout=15)
             next(b for b in at.button if b.label == '开始测试').click().run(timeout=15)
             at.radio[0].set_value(at.radio[0].options[0]).run(timeout=15)
             next(b for b in at.button if b.label == '提交答案').click().run(timeout=15)
@@ -175,7 +182,8 @@ class UITests(unittest.TestCase):
             at.button(key='FormSubmitter:metrics_form-核对指标').click().run(timeout=15)
             self.assertEqual(at.session_state['metrics_result']['symbol'], '000001.SZ')
 
-            next(b for b in at.button if b.label == '带入手工指标核对').click().run(timeout=15)
+            at.button(key='quote_card_watchlist_prefill').click().run(timeout=15)
+            self.assertEqual(at.session_state['decision_tab'], '手工指标核对')
             self.assertTrue(any('已带入日线收盘资料' in message.value for message in at.success))
             self.assertNotIn('metrics_result', at.session_state)
             self.assertIsNone(at.number_input(key='metric_roe').value)
@@ -203,6 +211,50 @@ class UITests(unittest.TestCase):
             self.assertTrue(any('理论出处' in x.value for x in at.caption))
         self.run_page(None,action)
 
+    def test_recommendation_reads_and_navigates_inline(self):
+        def action(at):
+            card_id = "INV-ch1-01"
+            topic = httpx.get(f"{api_url('learning')}/cards/{card_id}").json()
+            at.session_state["recommend_topics"] = [topic]
+            reader_scope = f"recommend_{card_id}"
+
+            def panel():
+                return next(expander for expander in at.expander if expander.label.startswith(f"**{topic['title']}**"))
+
+            def run_with_panel(expanded=True):
+                # AppTest does not send stateful expander values with its widget events.
+                widgets = at._tree.get_widget_states()
+                widgets.widgets.add(id=panel().proto.id, bool_value=expanded)
+                at._run(widgets, timeout=15)
+
+            at.run(timeout=15)
+            self.assertFalse(panel().markdown)
+            run_with_panel()
+            self.assertIn(topic["content"], [element.value for element in panel().markdown])
+            self.assertEqual(at.session_state["last_read_card"]["card_id"], card_id)
+            self.assertFalse(at.session_state["chat_history"])
+
+            panel().button(key=f"learned_{reader_scope}").click()
+            run_with_panel()
+            self.assertIn("已学习", [element.value for element in panel().success])
+            panel().button(key=f"next_card_{reader_scope}").click()
+            run_with_panel()
+            self.assertIn(f"## {topic['next_title']}", [element.value for element in panel().markdown])
+
+            panel().button(key=f"quiz_toggle_{reader_scope}").click()
+            run_with_panel()
+            self.assertTrue(any(element.value.startswith("**答案：**") for element in panel().markdown))
+            panel().button(key=f"prev_card_{reader_scope}").click()
+            run_with_panel()
+            self.assertIn("已学习", [element.value for element in panel().success])
+            self.assertFalse(any(element.value.startswith("**答案：**") for element in panel().markdown))
+            self.assertFalse(at.session_state["chat_history"])
+
+            run_with_panel(expanded=False)
+            self.assertFalse(panel().markdown)
+
+        self.run_page(None, action)
+
     def test_knowledge_navigation_and_learned_card_review(self):
         def action(at):
             first_title = '实物资产与金融资产'
@@ -226,6 +278,13 @@ class UITests(unittest.TestCase):
             records = next(expander for expander in at.expander if expander.label == '我的学习记录')
             self.assertEqual(records.button[0].label, f'回看：{first_title}')
             self.assertRegex(records.caption[0].value, r'^L1 · \d{4}-\d{2}-\d{2}T\d{2}:\d{2}')
+
+            del at.session_state['last_read_card']
+            at.session_state['chat_history'] = []
+            at.run(timeout=15)
+            self.assertIn('最近已学', [element.value for element in at.caption])
+            at.button(key='resume_knowledge_card').click().run(timeout=15)
+            assert_card('INV-ch1-01', first_title)
 
             click(f'下一节：{next_title}')
             assert_card('INV-ch1-02', next_title)
@@ -254,7 +313,9 @@ class UITests(unittest.TestCase):
             at.radio[2].set_value(at.radio[2].options[0])
             button.click().run(timeout=15)
             self.assertTrue(any('本次得分 10' in x.value for x in at.success))
-            self.assertEqual(at.metric[0].value,'1')
+            self.assertFalse(any(b.label == '提交判断' for b in at.button))
+            practice_history = next(tab for tab in at.tabs if tab.label == '我的练习记录')
+            self.assertEqual(practice_history.metric[0].value, '1')
             next(b for b in at.button if b.label=='查看记录解析').click().run(timeout=15)
             self.assertGreaterEqual(sum('参考选择：' in x.value for x in at.markdown),6)
             self.assertTrue(any(x.label=='作答时的资料' for x in at.expander))
@@ -290,7 +351,7 @@ class UITests(unittest.TestCase):
 
     def test_ai_form_displays_stream_reply_and_sources(self):
         def stream(url,payload,sources):
-            sources.append(dict(id='card',title='复利',source='测试来源'))
+            sources.append(dict(id='INV-ch1-01', title='实物资产与金融资产', source='测试来源', kind='knowledge_card'))
             yield '复利回答 [1]'
         def action(at):
             with patch('frontend.api_client.stream_chat',side_effect=stream):
@@ -299,12 +360,18 @@ class UITests(unittest.TestCase):
                 toggle.click().run(timeout=15)
                 self.assertTrue(any('还没有对话' in x.value for x in at.caption))
                 self.assertFalse(at.chat_message)
+                settings = next(expander for expander in at.expander if expander.label == '模型设置')
+                self.assertEqual(settings.radio[0].value, 'deepseek')
                 at.text_input(key='ai_question').set_value('复利')
                 next(b for b in at.button if b.key=='FormSubmitter:ai_question_form-发送').click().run(timeout=15)
                 answer = at.chat_message[-1]
                 self.assertTrue(any('复利回答' in x.value for x in answer.markdown))
-                self.assertTrue(any('测试来源' in x.value for x in answer.caption))
+                sources = next(expander for expander in answer.expander if expander.label == '查看来源（1）')
+                self.assertTrue(any('测试来源' in x.value for x in sources.caption))
                 self.assertFalse(any('还没有对话' in x.value for x in at.caption))
+                sources.button[0].click().run(timeout=15)
+                self.assertFalse(at.session_state['ai_enabled'])
+                self.assertEqual(at.session_state['chat_history'][-1][1]['id'], 'INV-ch1-01')
         self.run_page(None,action)
 
     def test_ai_provider_switch_keeps_history_and_key_separate(self):
