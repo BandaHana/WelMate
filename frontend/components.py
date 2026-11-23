@@ -328,22 +328,16 @@ def _render_result() -> None:
     st.caption("结果只用于内容推荐；可在侧边栏随时重新测试。")
 
 
-def render_sidebar_assessment_entry() -> None:
-    """未定级用户在跳过引导后的侧边栏测试入口。"""
-    with st.sidebar:
-        st.caption("尚未定级")
-        if st.button("开始定级测试", type="tertiary"):
-            st.session_state.assess_intro_seen = False
-            st.rerun()
+def render_assessment_entry() -> None:
+    """让跳过引导的用户随时开始定级。"""
+    if st.button("开始定级测试", type="tertiary"):
+        st.session_state.assess_intro_seen = False
+        st.rerun()
 
 
-def render_sidebar_level_card() -> None:
-    """在侧栏显示当前等级和重新测试入口。"""
-    level = st.session_state.get("user_level") or read_persisted_level()
-    if not level:
-        return
-    meta = LEVEL_META.get(level, LEVEL_META["L2"])
-    with st.sidebar:
+def render_level_menu(level: str) -> None:
+    """在顶部显示学习等级和重新测试入口。"""
+    meta = LEVEL_META[level]
+    with st.popover(f"{level} · {meta['label']}", type="tertiary"):
         st.caption("学习等级")
-        st.markdown(f"**{level} · {meta['label']}**")
         st.button("重新测试", type="tertiary", on_click=_request_retest)

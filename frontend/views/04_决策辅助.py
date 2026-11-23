@@ -10,12 +10,20 @@ from frontend.pathways import topic_links
 URL=api_url('decision')
 QUOTE_STATUS = {'daily_close': '日线收盘', 'closed_day': '非交易日', 'suspended': '停牌', 'unavailable': '资料缺失'}
 QUOTE_DELIVERY = {'network': '数据源', 'cache': '缓存', 'stale_cache': '旧缓存', 'none': '未获取'}
+METRICS_TAB = '手工指标核对'
 
 
 def show_stock_quote(quote, *, include_volume=False):
     key = 'quote_card_search' if include_volume else 'quote_card_watchlist'
     with st.container(border=True, key=key):
         st.subheader(f"{quote['name']}（{quote['symbol']}）")
+        status = QUOTE_STATUS.get(quote['status'], quote['status'])
+        delivery = QUOTE_DELIVERY.get(quote['delivery'], quote['delivery'])
+        metadata = [f'来源 {quote["source"]}', status, delivery]
+        if quote.get('as_of'):
+            metadata.insert(0, f'交易日期 {quote["as_of"]}')
+        st.caption(' · '.join(metadata))
+
         price = quote.get('price')
         if price is not None:
             close_col, change_col, pe_col, pb_col = st.columns(4, gap='small')
@@ -26,19 +34,19 @@ def show_stock_quote(quote, *, include_volume=False):
                 value = quote.get(field)
                 column.metric(label, value if value is not None else '资料缺失')
 
-        status = QUOTE_STATUS.get(quote['status'], quote['status'])
-        delivery = QUOTE_DELIVERY.get(quote['delivery'], quote['delivery'])
-        metadata = [f'来源 {quote["source"]}', status, delivery]
-        if quote.get('as_of'):
-            metadata.insert(0, f'交易日期 {quote["as_of"]}')
-        st.caption(' · '.join(metadata))
         if price is None:
             st.info(quote['message'])
         elif quote['delivery'] == 'stale_cache':
             st.warning(quote['message'])
         else:
             st.caption(quote['message'])
-        st.link_button('数据源字段说明', quote['source_url'], type='tertiary')
+        with st.container(horizontal=True, gap='small'):
+            if price is not None:
+                st.button(
+                    '带入手工指标核对', key=f'{key}_prefill',
+                    on_click=prefill_metrics, args=(quote,),
+                )
+            st.link_button('数据源字段说明', quote['source_url'], type='tertiary')
         for warning in quote.get('warnings', []):
             st.warning(warning)
 
@@ -72,6 +80,8 @@ def prefill_metrics(quote):
     state.metrics_import_revision = state.get('metrics_import_revision', 0) + 1
     state.pop('metrics_result', None)
     state.pop('metrics_payload', None)
+    state.decision_tab = METRICS_TAB
+    state.metrics_prefilled = True
 
 
 def show_related_topics(text, key):
@@ -82,8 +92,11 @@ def show_related_topics(text, key):
         topic_links(topic, f'{key}_{topic}')
 
 
-st.title('理财决策辅助')
-stock_tab,report_tab,metrics_tab,watch_tab=st.tabs(['股票资料查询','研报文本解析','手工指标核对','关注列表'])
+st.title('理财决策辅助', anchor=False, text_alignment='center')
+stock_tab, report_tab, metrics_tab, watch_tab = st.tabs(
+    ['股票资料查询', '研报文本解析', METRICS_TAB, '关注列表'],
+    key='decision_tab', on_change='rerun',
+)
 with report_tab:
     st.caption('粘贴研报或上传 UTF-8 文本，提取摘要及待核实线索。')
     with st.form('report_form'):
@@ -105,14 +118,12 @@ with report_tab:
     result=st.session_state.get('report_result')
     if result:
         st.subheader('原文摘要');st.write(result['summary'])
-        a,b=st.columns(2)
-        with a:
-            st.markdown('**风险线索**')
-            for point in result['risk_points']:st.write(point)
-            if not result['risk_points']:st.caption('未提取到匹配线索，不代表不存在风险。')
-        with b:
-            st.markdown('**改善线索**')
-            for point in result['positive_points']:st.write(point)
+        for label, points in (('风险线索', result['risk_points']), ('改善线索', result['positive_points'])):
+            if points:
+                with st.container(border=True):
+                    st.markdown(f'**{label}**')
+                    for point in points:
+                        st.write(point)
         with st.expander('核对原文依据'):
             st.dataframe(result['evidence'],hide_index=True)
         with st.expander('原文数字与上下文'):
@@ -123,21 +134,27 @@ with report_tab:
         topic_text = ' '.join([result['summary'], *result['risk_points'], *result['positive_points']])
         show_related_topics(topic_text, 'report')
 with metrics_tab:
-    st.caption('使用你录入或导入的数据进行核对；价格和指标不会自动刷新。')
+    if st.session_state.pop('metrics_prefilled', False):
+        st.success('已带入日线收盘资料。核对已填资料后提交。')
     st.session_state.setdefault('metric_source', '用户手工录入')
     with st.form('metrics_form'):
-        symbol = st.text_input('标的代码', key='metric_symbol')
-        name = st.text_input('标的名称', key='manual_stock_name')
-        source = st.text_input('数据来源', key='metric_source')
-        as_of = st.date_input('数据日期', key='metric_as_of')
+        code_col, name_col = st.columns(2, gap='small')
+        symbol = code_col.text_input('标的代码', key='metric_symbol')
+        name = name_col.text_input('标的名称', key='manual_stock_name')
+        source_col, date_col = st.columns(2, gap='small')
+        source = source_col.text_input('数据来源', key='metric_source')
+        as_of = date_col.date_input('数据日期', key='metric_as_of')
         imported = st.file_uploader(
             '导入指标 JSON（可选）', type=['json'],
             key=f"metrics_import_{st.session_state.get('metrics_import_revision', 0)}",
             help='字段：symbol、name、source、as_of、price、change_pct、pe、industry_pe、roe、debt_ratio、shares',
         )
-        values={}
-        for key,label in [('price','价格'),('change_pct','涨跌幅（%）'),('pe','市盈率'),('industry_pe','行业市盈率'),('roe','ROE（%）'),('debt_ratio','资产负债率（%）')]:
-            values[key]=st.number_input(label,value=None,step=.1,key=f'metric_{key}')
+        values = {}
+        fields = [('price', '价格'), ('change_pct', '涨跌幅（%）'), ('pe', '市盈率'),
+                  ('industry_pe', '行业市盈率'), ('roe', 'ROE（%）'), ('debt_ratio', '资产负债率（%）')]
+        for start in (0, 3):
+            for column, (key, label) in zip(st.columns(3, gap='small'), fields[start:start + 3]):
+                values[key] = column.number_input(label, value=None, step=.1, key=f'metric_{key}')
         shares=None
         send=st.form_submit_button('核对指标', type='primary')
     if send:
@@ -162,34 +179,61 @@ with metrics_tab:
         topic_text = ' '.join(['财务指标', result['name'], *result['facts'], *result['comparisons']])
         show_related_topics(topic_text, 'metrics')
 with watch_tab:
-    st.caption('关注列表只保存标的与查看记录，可以离线使用。')
-    with st.form('watch_form'):
-        code=st.text_input('关注代码',placeholder='600519 或 000001.SZ')
-        label=st.text_input('关注名称')
-        save=st.form_submit_button('添加关注')
-    if save:
-        try:
-            response=api.put(f'{URL}/watchlist/{code}',json={'name':label},timeout=10)
-            response.raise_for_status();st.success('已保存关注');st.rerun()
-        except Exception:st.error('保存失败，请检查代码和名称。')
+    with st.popover('添加标的'):
+        with st.form('watch_form', border=False):
+            code = st.text_input('关注代码', placeholder='600519 或 000001.SZ')
+            label = st.text_input('关注名称')
+            save = st.form_submit_button('添加关注', type='primary')
+        if save:
+            try:
+                response = api.put(f'{URL}/watchlist/{code}', json={'name': label}, timeout=10)
+                response.raise_for_status()
+            except Exception:
+                st.error('保存失败，请检查代码和名称。')
+            else:
+                st.rerun()
     try:
-        response=api.get(f'{URL}/watchlist',timeout=10);response.raise_for_status()
-        watch=response.json()
+        response = api.get(f'{URL}/watchlist', timeout=10)
+        response.raise_for_status()
+        watch = response.json()
+    except Exception:
+        st.error('关注记录暂时无法加载，请重试。')
+    else:
         if watch['items']:
-            st.dataframe(watch['items'],hide_index=True)
-            selected=st.selectbox('选择关注标的',watch['items'],format_func=lambda r:f"{r['name']}（{r['symbol']}）")
-            if st.button('查看关注标的资料', type='primary'):
-                response=api.get(f"{URL}/stocks/{selected['symbol']}",timeout=60);response.raise_for_status()
-                st.session_state.stock_result=response.json();st.rerun()
-            if st.button('移除关注', type='tertiary'):
-                response=api.delete(f"{URL}/watchlist/{selected['symbol']}",timeout=10);response.raise_for_status();st.rerun()
-            loaded=st.session_state.get('stock_result',{})
-            if loaded.get('symbol')==selected['symbol']:
-                show_stock_quote(loaded)
-        else:st.info('暂无关注标的。')
-        with st.expander('最近查看记录'):
-            st.dataframe(watch['recent_views'],hide_index=True)
-    except Exception:st.error('关注记录暂时无法加载，请重试。')
+            with st.container(key='watchlist_details'):
+                with st.container(border=True):
+                    selected = st.selectbox(
+                        '选择关注标的', watch['items'], format_func=lambda row: f"{row['name']}（{row['symbol']}）",
+                    )
+                    if st.button('查看关注标的资料', type='primary', width='stretch'):
+                        try:
+                            response = api.get(f"{URL}/stocks/{selected['symbol']}", timeout=60)
+                            response.raise_for_status()
+                            st.session_state.stock_result = response.json()
+                        except Exception:
+                            st.error('资料获取失败，请重试。')
+                        else:
+                            st.rerun()
+                    if st.button('移除关注', type='tertiary'):
+                        try:
+                            response = api.delete(f"{URL}/watchlist/{selected['symbol']}", timeout=10)
+                            response.raise_for_status()
+                        except Exception:
+                            st.error('移除失败，请重试。')
+                        else:
+                            st.rerun()
+                loaded = st.session_state.get('stock_result', {})
+                if loaded.get('symbol') == selected['symbol']:
+                    show_stock_quote(loaded)
+                else:
+                    st.info('选择标的后，点击「查看关注标的资料」。')
+        else:
+            st.info('添加一个标的，开始记录关注。')
+        if watch['recent_views']:
+            with st.expander('最近查看记录'):
+                st.dataframe(watch['recent_views'], hide_index=True, column_config={
+                    'symbol': '代码', 'source': '来源', 'as_of': '交易日期', 'viewed_at': '查看时间',
+                })
 with stock_tab:
     with st.form('stock_search', border=False):
         field, action = st.columns([4, 1.15], gap='small', vertical_alignment='bottom')
@@ -218,9 +262,6 @@ with stock_tab:
     value=st.session_state.get('stock_result')
     if value:
         show_stock_quote(value, include_volume=True)
-        if value.get('price') is not None:
-            if st.button('带入手工指标核对', on_click=prefill_metrics, args=(value,)):
-                st.success('已带入日线收盘资料，可在「手工指标核对」页签检查并提交。')
         cols=st.columns(3)
         with cols[0]:
             if st.button('刷新资料'):
