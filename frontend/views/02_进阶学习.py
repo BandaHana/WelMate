@@ -37,6 +37,7 @@ def show_video_card(video, saved):
                 try:
                     result = httpx.put(f"{API_URL}/{bvid}/progress", json={field: not marked}, timeout=10)
                     result.raise_for_status()
+                    st.session_state.video_progress_rev = st.session_state.get('video_progress_rev', 0) + 1
                     st.rerun()
                 except Exception:
                     st.error('学习状态保存失败，请重试。')
@@ -67,10 +68,7 @@ st.title("进阶理财学习", anchor=False, text_alignment="center")
 # 获取后端视频数据
 try:
     with st.spinner("正在加载学习资源……"):
-        response = httpx.get(API_URL, timeout=10)
-        response.raise_for_status()
-        result = response.json()
-        videos = result.get("videos", [])
+        videos = httpx.cached_get_json(API_URL, timeout=10).get("videos", [])
 except Exception as error:
     st.error(f"无法获取视频数据：{error}")
     st.info("请确认后端服务正在运行：http://127.0.0.1:8000")
@@ -107,10 +105,15 @@ if videos:
 
     filtered_videos = videos
     try:
-        progress=httpx.get(API_URL+'/progress',timeout=10);progress.raise_for_status()
-        states={r['bvid']:r for r in progress.json()['records']}
+        progress = httpx.cached_get_json(
+            API_URL + '/progress',
+            learner_id=st.session_state.learner_id,
+            rev=st.session_state.get('video_progress_rev', 0),
+            timeout=10,
+        )
+        states = {r['bvid']: r for r in progress['records']}
     except Exception:
-        states={};st.warning('学习记录暂时无法加载。')
+        states = {}; st.warning('学习记录暂时无法加载。')
     if shared != '全部':
         filtered_videos = [v for v in filtered_videos if shared in v.get('learning_topics', [])]
     theme_has_videos = bool(filtered_videos)

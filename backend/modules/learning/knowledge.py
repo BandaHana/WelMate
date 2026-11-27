@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import Any, Dict, List
 
 from sqlalchemy.orm import Session, aliased
@@ -98,8 +99,9 @@ def _cards_with_neighbor_titles(db: Session):
     )
 
 
+@lru_cache(maxsize=1)
 def get_cards() -> List[Dict[str, Any]]:
-    """所有知识卡片"""
+    """所有知识卡片（进程内缓存；数据启动时已入库且只读）"""
     with SessionLocal() as db:
         return [
             _card_to_record(card, prev_title, next_title)
@@ -113,26 +115,30 @@ def get_card(card_id: str, db: Session) -> Dict[str, Any] | None:
     return _card_to_record(*row) if row is not None else None
 
 
+@lru_cache(maxsize=1)
 def get_qa_pairs() -> List[Dict[str, Any]]:
-    """所有问答对"""
+    """所有问答对（进程内缓存）"""
     with SessionLocal() as db:
         return [_qa_to_record(r) for r in db.query(QAPair).all()]
 
 
+@lru_cache(maxsize=1)
 def get_rag_chunks() -> List[Dict[str, Any]]:
-    """所有 RAG 切块"""
+    """所有 RAG 切块（进程内缓存）"""
     with SessionLocal() as db:
         return [_rag_to_record(r) for r in db.query(RAGChunk).all()]
 
 
+@lru_cache(maxsize=1)
 def get_b_layer() -> List[Dict[str, Any]]:
-    """所有通俗书话术"""
+    """所有通俗书话术（进程内缓存）"""
     with SessionLocal() as db:
         return [_bl_to_record(r) for r in db.query(BLayerInsight).all()]
 
 
+@lru_cache(maxsize=1)
 def get_theme_options() -> List[str]:
-    """可选的学习主题（用于前端引导选项）"""
+    """可选的学习主题（进程内缓存）"""
     with SessionLocal() as db:
         rows = db.query(KnowledgeCard.module_theme).distinct().all()
     return [t for (t,) in rows if t]
