@@ -16,7 +16,7 @@ class ContentTests(unittest.TestCase):
         counts=Counter(q['difficulty'] for q in loaded)
         self.assertGreaterEqual(counts['L1.5'],10);self.assertGreaterEqual(counts['L3'],10)
         self.assertEqual(len(loaded),len({q['id'] for q in loaded}))
-        cards={json.loads(line)['id'] for line in Path('backend/modules/learning/knowledge_base/all_knowledge_base.jsonl').read_text().splitlines()}
+        cards={json.loads(line)['id'] for line in Path('backend/modules/learning/knowledge_base/all_knowledge_base.jsonl').read_text(encoding="utf-8").splitlines()}
         for q in questions():
             self.assertIn(q['source_card_id'],cards)
             self.assertIn(q['correct_letter'],[o['letter'] for o in q['options']])

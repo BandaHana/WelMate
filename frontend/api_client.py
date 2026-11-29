@@ -70,3 +70,17 @@ def stream_chat(url, payload, sources):
 
 def delete(url, **kwargs):
     return httpx.delete(url, headers=headers(), **kwargs)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def cached_get_json(url, *, learner_id=None, params=None, timeout=None, rev=0):
+    """GET 并解析 JSON，按 (url, learner_id, params, rev) 缓存。
+
+    - 静态资源不传 learner_id，所有会话共享一份缓存；
+    - 按用户隔离的数据必须传 learner_id，避免不同会话串数据；
+    - 写入后要立即生效的数据，写入方把 rev 加 1 作为缓存键的一部分。
+    """
+    headers = {"X-Learner-Id": learner_id} if learner_id else {}
+    response = httpx.get(url, headers=headers, params=params, timeout=timeout)
+    response.raise_for_status()
+    return response.json()

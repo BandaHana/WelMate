@@ -44,7 +44,7 @@ def get_bilibili_videos() -> list[dict]:
         return []
 
     from .topics import topic_tags
-    audit = json.loads(VIDEO_AUDIT_PATH.read_text()) if VIDEO_AUDIT_PATH.exists() else {}
+    audit = json.loads(VIDEO_AUDIT_PATH.read_text(encoding="utf-8")) if VIDEO_AUDIT_PATH.exists() else {}
     result=[]
     for video in data:
         check=audit.get(video['bvid'],{})
