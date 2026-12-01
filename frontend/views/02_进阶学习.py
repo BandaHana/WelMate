@@ -16,51 +16,59 @@ API_URL = api_url("learning") + "/videos"
 
 _user_level = get_user_level()
 
+def _save_video_state(bvid, field, marked):
+    try:
+        result = httpx.put(f"{API_URL}/{bvid}/progress", json={field: not marked}, timeout=10)
+        result.raise_for_status()
+    except Exception:
+        st.session_state.video_save_error = '学习状态保存失败，请重试。'
+    else:
+        st.session_state.video_save_error = None
 
 def show_video_card(video, saved):
     bvid = video['bvid']
     learning_topics = video.get('learning_topics', [])
     actions = [('completed', '已学完'), ('favorite', '收藏'), ('later', '稍后再学')]
-    st.subheader(video["title"])
-    st.caption(
-        ' · '.join([video['creator'], video['duration'], video['level'], *learning_topics])
-    )
     marks = [label for field, label in actions if saved.get(field)]
-    if marks:
-        st.caption(' · '.join(marks))
 
-    with st.container(horizontal=True, gap="small"):
-        st.link_button("前往观看", video["url"], type="primary")
-        for field, label in actions:
-            marked = saved.get(field, False)
-            if st.button(f"{'取消' if marked else '标记'}{label}", key=f"{bvid}_{field}", type="tertiary"):
-                try:
-                    result = httpx.put(f"{API_URL}/{bvid}/progress", json={field: not marked}, timeout=10)
-                    result.raise_for_status()
-                    st.session_state.video_progress_rev = st.session_state.get('video_progress_rev', 0) + 1
-                    st.rerun()
-                except Exception:
-                    st.error('学习状态保存失败，请重试。')
-
-    with st.expander("详情与延伸学习", type="compact"):
-        st.write(video["summary"])
-        if video.get("key_points"):
-            st.markdown("**核心知识点**")
-            for point in video.get("key_points", []):
-                st.markdown(f"- {point}")
-        if video.get('topics'):
-            st.caption('细分标签 · ' + '、'.join(video['topics']))
+    with st.expander(video["title"], key=f"video_card_{bvid}", expanded=True):
         st.caption(
-            f"{video['platform']} · {bvid} · 核查：{video.get('checked_at') or '待核查'}"
-            f" · 发布：{video.get('published_at') or '待核查'}"
+            ' · '.join([video['creator'], video['duration'], video['level'], *learning_topics])
         )
-        if video.get('audit_status') in {'pending', 'unconfirmed'}:
-            st.caption('资料待核实')
-        if video.get('audit_note'):
-            st.caption(video['audit_note'])
-        for tag in learning_topics[:2]:
-            st.caption(f'继续学习 · {tag}')
-            topic_links(tag, f"video_{bvid}_{tag}")
+        if marks:
+            st.caption(' · '.join(marks))
+
+        with st.container(horizontal=True, gap="small"):
+            st.link_button("前往观看", video["url"], type="primary")
+            for field, label in actions:
+                marked = saved.get(field, False)
+                st.button(
+                    f"{'取消' if marked else '标记'}{label}",
+                    key=f"{bvid}_{field}",
+                    type="tertiary",
+                    on_click=_save_video_state,
+                    args=(bvid, field, marked),
+                )
+
+        with st.expander("详情与延伸学习", type="compact", key=f"video_detail_{bvid}"):
+            st.write(video["summary"])
+            if video.get("key_points"):
+                st.markdown("**核心知识点**")
+                for point in video.get("key_points", []):
+                    st.markdown(f"- {point}")
+            if video.get('topics'):
+                st.caption('细分标签 · ' + '、'.join(video['topics']))
+            st.caption(
+                f"{video['platform']} · {bvid} · 核查：{video.get('checked_at') or '待核查'}"
+                f" · 发布：{video.get('published_at') or '待核查'}"
+            )
+            if video.get('audit_status') in {'pending', 'unconfirmed'}:
+                st.caption('资料待核实')
+            if video.get('audit_note'):
+                st.caption(video['audit_note'])
+            for tag in learning_topics[:2]:
+                st.caption(f'继续学习 · {tag}')
+                topic_links(tag, f"video_{bvid}_{tag}")
 
 
 st.title("进阶理财学习", anchor=False, text_alignment="center")
@@ -105,15 +113,14 @@ if videos:
 
     filtered_videos = videos
     try:
-        progress = httpx.cached_get_json(
-            API_URL + '/progress',
-            learner_id=st.session_state.learner_id,
-            rev=st.session_state.get('video_progress_rev', 0),
-            timeout=10,
-        )
-        states = {r['bvid']: r for r in progress['records']}
+        progress = httpx.get(API_URL + '/progress', timeout=10)
+        progress.raise_for_status()
+        states = {r['bvid']: r for r in progress.json()['records']}
     except Exception:
         states = {}; st.warning('学习记录暂时无法加载。')
+    video_save_error = st.session_state.pop('video_save_error', None)
+    if video_save_error:
+        st.error(video_save_error)
     if shared != '全部':
         filtered_videos = [v for v in filtered_videos if shared in v.get('learning_topics', [])]
     theme_has_videos = bool(filtered_videos)
@@ -150,7 +157,6 @@ if videos:
             topic_links(shared, 'empty_video')
     with st.container(key="video_results"):
         for video in filtered_videos:
-            with st.container(border=True):
-                show_video_card(video, states.get(video["bvid"], {}))
+            show_video_card(video, states.get(video["bvid"], {}))
 else:
     st.warning("当前没有可展示的视频资源。")

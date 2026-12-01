@@ -345,8 +345,9 @@ class UITests(unittest.TestCase):
             at.selectbox(key='video_level_filter').select('全部').run(timeout=15)
             at.text_input(key='video_keyword').set_value('月光改善').run(timeout=15)
             self.assertEqual(at.selectbox(key='video_shared_theme').value, '财务')
-            self.assertEqual(len(at.subheader), 1)
-            self.assertTrue(at.subheader[0].value.startswith('钱去哪了？学会记账'))
+            cards = [e for e in at.expander if e.label != '详情与延伸学习']
+            self.assertEqual(len(cards), 1)
+            self.assertTrue(cards[0].label.startswith('钱去哪了？学会记账'))
         self.run_page('views/02_进阶学习.py', action)
 
     def test_ai_form_displays_stream_reply_and_sources(self):
