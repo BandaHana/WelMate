@@ -292,7 +292,7 @@ def _token_scored(kw: str, cards, qa_pairs, exclude_ids) -> List[tuple]:
 
 
 def search(keyword: str) -> List[Dict[str, Any]]:
-    """关键词检索：精确子串 → 剔除黑名单套话后再子串 → 分词词重叠。
+    """关键词检索：原始词子串 + 清洗后子串 合并 → 词重叠兜底。
 
     返回排名后的「渲染结果」列表，供 .chat 接口取第一条。
     """
@@ -303,21 +303,23 @@ def search(keyword: str) -> List[Dict[str, Any]]:
     cards = get_cards()
     qa_pairs = get_qa_pairs()
 
-    # 1. 精确子串命中（标题/正文加权）
+    # 1. 原始词精确子串命中（含同义词）
     scored = _substring_scored(kw, cards, qa_pairs)
-    if not scored:
-        # 2. 剔除黑名单套话，保留关键术语
-        cleaned = strip_stopwords(kw).strip()
-        if cleaned and cleaned != kw:
-            # 3. 清洗后再做一次子串命中
-            scored = _substring_scored(cleaned, cards, qa_pairs)
-            if not scored:
-                # 清洗后仍无子串命中，则用清洗后的词进入分词兜底
-                kw = cleaned
+
+    # 2-3. 剔除黑名单套话后，再子串命中并合并（同一 id 保留最高分）
+    cleaned = strip_stopwords(kw).strip()
+    if cleaned and cleaned != kw:
+        scored += _substring_scored(cleaned, cards, qa_pairs)
+
+    best: Dict[str, tuple] = {}
+    for score, item in scored:
+        if item['id'] not in best or score > best[item['id']][0]:
+            best[item['id']] = (score, item)
+    scored = list(best.values())
 
     if not scored:
         # 4. 分词词重叠兜底
-        scored = _token_scored(kw, cards, qa_pairs, {item['id'] for _, item in scored})
+        scored = _token_scored(cleaned or kw, cards, qa_pairs, set())
 
     scored.sort(key=lambda x: x[0], reverse=True)
     return [item for _, item in scored]

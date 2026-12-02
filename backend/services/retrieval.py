@@ -18,7 +18,7 @@ def _build_docs():
     return docs
 
 
-def _substring_retrieve(kw, docs, limit):
+def _substring_retrieve(kw, docs):
     terms = match_terms(kw)
     ranked = []
     for doc in docs:
@@ -31,8 +31,7 @@ def _substring_retrieve(kw, docs, limit):
         if doc['kind'] == 'b_layer_insight':
             score *= .5
         ranked.append((score, doc))
-    ranked.sort(key=lambda p: p[0], reverse=True)
-    return [d for _, d in ranked[:limit]]
+    return ranked
 
 
 def _token_retrieve(kw, docs, history, limit):
@@ -62,22 +61,26 @@ def retrieve(question, history=(), limit=5):
         return []
     docs = _build_docs()
 
-    # 1. 精确子串命中
-    results = _substring_retrieve(q, docs, limit)
-    if not results:
-        # 2. 剔除黑名单套话，保留关键术语
-        cleaned = strip_stopwords(q).strip()
-        if cleaned and cleaned != q:
-            # 3. 清洗后再做一次子串命中
-            results = _substring_retrieve(cleaned, docs, limit)
-            if not results:
-                # 清洗后仍无子串命中，则用清洗后的词进入分词兜底
-                q = cleaned
+    # 1. 原始词精确子串命中（含同义词）
+    ranked = _substring_retrieve(q, docs)
 
-    if not results:
+    # 2-3. 剔除黑名单套话后，再子串命中并合并（同一 id 保留最高分）
+    cleaned = strip_stopwords(q).strip()
+    if cleaned and cleaned != q:
+        ranked += _substring_retrieve(cleaned, docs)
+
+    best = {}
+    for score, doc in ranked:
+        if doc['id'] not in best or score > best[doc['id']][0]:
+            best[doc['id']] = (score, doc)
+    ranked = list(best.values())
+
+    if not ranked:
         # 4. 分词词重叠兜底
-        results = _token_retrieve(q, docs, history, limit)
-    return results
+        return _token_retrieve(cleaned or q, docs, history, limit)
+
+    ranked.sort(key=lambda p: p[0], reverse=True)
+    return [d for _, d in ranked[:limit]]
 
 
 def build_messages(question, history, documents, level='', *, inline_history=False):
