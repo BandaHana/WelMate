@@ -1,15 +1,10 @@
 """Small-corpus Chinese/English lexical retrieval with explicit provenance."""
 import json
-from .lexical import tokens
+from .lexical import match_terms, strip_stopwords, tokens
 from backend.modules.learning.knowledge import get_cards, get_qa_pairs, get_rag_chunks, get_b_layer
 
 
-def retrieve(question, history=(), limit=5):
-    current = tokens(question)
-    previous = next((m['content'] for m in reversed(history) if m['role'] == 'user'), '')
-    contextual = tokens(previous) if len(current) < 8 else set()
-    if not current:
-        return []
+def _build_docs():
     docs = []
     for c in get_cards():
         text = '\n'.join(str(c.get(k) or '') for k in ('plain_definition','detail','example','official_override'))
@@ -20,6 +15,32 @@ def retrieve(question, history=(), limit=5):
         docs.append(dict(id=r['id'], title=' / '.join(r.get('topic_tags') or []), source=r.get('source') or '', text=r['text'], kind='rag_chunk'))
     for b in get_b_layer():
         docs.append(dict(id=b['id'], title=b['topic'], source=b.get('source') or '', text=(b.get('content') or '')+'\n用途：'+(b.get('usage_note') or ''), kind='b_layer_insight'))
+    return docs
+
+
+def _substring_retrieve(kw, docs, limit):
+    terms = match_terms(kw)
+    ranked = []
+    for doc in docs:
+        if any(t in doc['title'].lower() for t in terms):
+            score = 30
+        elif any(t in doc['text'].lower() for t in terms):
+            score = 10
+        else:
+            continue
+        if doc['kind'] == 'b_layer_insight':
+            score *= .5
+        ranked.append((score, doc))
+    ranked.sort(key=lambda p: p[0], reverse=True)
+    return [d for _, d in ranked[:limit]]
+
+
+def _token_retrieve(kw, docs, history, limit):
+    current = tokens(kw)
+    if not current:
+        return []
+    previous = next((m['content'] for m in reversed(history) if m['role'] == 'user'), '')
+    contextual = tokens(previous) if len(current) < 8 else set()
     ranked = []
     for doc in docs:
         title = tokens(doc['title'])
@@ -33,6 +54,30 @@ def retrieve(question, history=(), limit=5):
         ranked.append((score, doc))
     ranked.sort(key=lambda pair: pair[0], reverse=True)
     return [d for _, d in ranked[:limit]]
+
+
+def retrieve(question, history=(), limit=5):
+    q = question.strip().lower()
+    if not q:
+        return []
+    docs = _build_docs()
+
+    # 1. 精确子串命中
+    results = _substring_retrieve(q, docs, limit)
+    if not results:
+        # 2. 剔除黑名单套话，保留关键术语
+        cleaned = strip_stopwords(q).strip()
+        if cleaned and cleaned != q:
+            # 3. 清洗后再做一次子串命中
+            results = _substring_retrieve(cleaned, docs, limit)
+            if not results:
+                # 清洗后仍无子串命中，则用清洗后的词进入分词兜底
+                q = cleaned
+
+    if not results:
+        # 4. 分词词重叠兜底
+        results = _token_retrieve(q, docs, history, limit)
+    return results
 
 
 def build_messages(question, history, documents, level='', *, inline_history=False):

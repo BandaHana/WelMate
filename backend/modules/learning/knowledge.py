@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session, aliased
 
 from ...database import SessionLocal
 from ...models import BLayerInsight, KnowledgeCard, QAPair, RAGChunk
-from ...services.lexical import alias_terms, tokens
+from ...services.lexical import alias_terms, match_terms, strip_stopwords, tokens
 
 
 # ── ORM 行 → 原始记录 dict（结构与 JSONL 源一致，供 render/search 使用）──
@@ -230,53 +230,53 @@ def render_qa(qa: Dict[str, Any]) -> Dict[str, Any]:
 
 # ── 检索 ──
 
-def search(keyword: str) -> List[Dict[str, Any]]:
-    """关键词检索：知识卡片(title/定义/讲解) + 问答对(问题/换说法)。
-
-    返回排名后的「渲染结果」列表，供 .chat 接口取第一条。
-    """
-    kw = keyword.strip().lower()
-    if not kw:
-        return []
-
-    cards = get_cards()
-    qa_pairs = get_qa_pairs()
+def _substring_scored(kw: str, cards, qa_pairs) -> List[tuple]:
+    """精确子串命中：原始词搜 标题/定义/详解/问题，同义词额外搜 国内实践/答案。"""
+    synonyms = match_terms(kw) - {kw}
     scored = []
-
-    # 卡片：按 title > plain_definition > detail 匹配度打分
     for c in cards:
-        score = 0
-        haystack = {
-            "t": (c.get("title") or "").lower(),
-            "d": (c.get("plain_definition") or "").lower(),
-            "x": (c.get("detail") or "").lower(),
-        }
-        if kw in haystack["t"]:
+        title = (c.get("title") or "").lower()
+        definition = (c.get("plain_definition") or "").lower()
+        detail = (c.get("detail") or "").lower()
+        domestic = (c.get("domestic_mapping") or "").lower()
+        if kw in title or any(t in title for t in synonyms):
             score = 30
-        elif kw in haystack["d"]:
+        elif kw in definition or any(t in definition for t in synonyms):
             score = 20
-        elif kw in haystack["x"]:
+        elif kw in detail or any(t in detail for t in synonyms):
             score = 10
-        if score:
-            scored.append((score, render_card(c)))
+        elif any(t in domestic for t in synonyms):
+            score = 10
+        else:
+            continue
+        scored.append((score, render_card(c)))
 
-    # 问答对：问题 / 换说法 命中
     for q in qa_pairs:
         question_text = " ".join(
             [q.get("question", "")] + list(q.get("question_variants", []))
         ).lower()
-        if kw in question_text:
-            scored.append((25, render_qa(q)))
+        answer = (q.get("answer") or "").lower()
+        if kw in question_text or any(t in question_text for t in synonyms):
+            score = 25
+        elif any(t in answer for t in synonyms):
+            score = 10
+        else:
+            continue
+        scored.append((score, render_qa(q)))
+    return scored
 
+
+def _token_scored(kw: str, cards, qa_pairs, exclude_ids) -> List[tuple]:
+    """分词词重叠兜底：标题 4 分/词、正文 1 分/词，术语完整命中外加 10 分。"""
+    scored = []
     query = tokens(kw)
     aliases = alias_terms(kw)
-    existing = {result['id'] for _, result in scored}
     for records, render, title_key, body_key, alias_fields in (
         (cards, render_card, 'title', 'plain_definition', ('plain_definition', 'detail', 'domestic_mapping')),
         (qa_pairs, render_qa, 'question', 'answer', ('answer',)),
     ):
         for item in records:
-            if item['id'] in existing:
+            if item['id'] in exclude_ids:
                 continue
             title = tokens(item.get(title_key, ''))
             body = tokens(item.get(body_key, ''))
@@ -288,5 +288,36 @@ def search(keyword: str) -> List[Dict[str, Any]]:
                     score += 10
             if score >= 4:
                 scored.append((score, render(item)))
+    return scored
+
+
+def search(keyword: str) -> List[Dict[str, Any]]:
+    """关键词检索：精确子串 → 剔除黑名单套话后再子串 → 分词词重叠。
+
+    返回排名后的「渲染结果」列表，供 .chat 接口取第一条。
+    """
+    kw = keyword.strip().lower()
+    if not kw:
+        return []
+
+    cards = get_cards()
+    qa_pairs = get_qa_pairs()
+
+    # 1. 精确子串命中（标题/正文加权）
+    scored = _substring_scored(kw, cards, qa_pairs)
+    if not scored:
+        # 2. 剔除黑名单套话，保留关键术语
+        cleaned = strip_stopwords(kw).strip()
+        if cleaned and cleaned != kw:
+            # 3. 清洗后再做一次子串命中
+            scored = _substring_scored(cleaned, cards, qa_pairs)
+            if not scored:
+                # 清洗后仍无子串命中，则用清洗后的词进入分词兜底
+                kw = cleaned
+
+    if not scored:
+        # 4. 分词词重叠兜底
+        scored = _token_scored(kw, cards, qa_pairs, {item['id'] for _, item in scored})
+
     scored.sort(key=lambda x: x[0], reverse=True)
     return [item for _, item in scored]
