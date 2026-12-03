@@ -92,7 +92,7 @@ def show_related_topics(text, key):
         topic_links(topic, f'{key}_{topic}')
 
 
-st.title('理财决策辅助', anchor=False, text_alignment='center')
+st.title('理财决策辅助', anchor=False)
 stock_tab, report_tab, metrics_tab, watch_tab = st.tabs(
     ['股票资料查询', '研报文本解析', METRICS_TAB, '关注列表'],
     key='decision_tab', on_change='rerun',
@@ -100,8 +100,9 @@ stock_tab, report_tab, metrics_tab, watch_tab = st.tabs(
 with report_tab:
     st.caption('粘贴研报或上传 UTF-8 文本，提取摘要及待核实线索。')
     with st.form('report_form'):
-        symbol=st.text_input('标的代码（可选）')
-        source=st.text_input('报告来源',value='用户提供研报文本')
+        symbol_col, source_col = st.columns([1, 2], gap='small')
+        symbol = symbol_col.text_input('标的代码（可选）')
+        source = source_col.text_input('报告来源', value='用户提供研报文本')
         upload=st.file_uploader('上传研报文本',type=['txt','md'])
         content=st.text_area('研报正文',height=200,max_chars=50000)
         send=st.form_submit_button('解析研报', type='primary')
@@ -222,11 +223,12 @@ with watch_tab:
                             st.error('移除失败，请重试。')
                         else:
                             st.rerun()
-                loaded = st.session_state.get('stock_result', {})
-                if loaded.get('symbol') == selected['symbol']:
-                    show_stock_quote(loaded)
-                else:
-                    st.info('选择标的后，点击「查看关注标的资料」。')
+                with st.container(key='watchlist_quote'):
+                    loaded = st.session_state.get('stock_result', {})
+                    if loaded.get('symbol') == selected['symbol']:
+                        show_stock_quote(loaded)
+                    else:
+                        st.info('选择标的后，点击「查看关注标的资料」。')
         else:
             st.info('添加一个标的，开始记录关注。')
         if watch['recent_views']:

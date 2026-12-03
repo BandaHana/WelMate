@@ -72,16 +72,16 @@ with st.container(key="welmate_header", gap="small"):
         '<p>WelMate <span>财伴</span></p></div>',
         width="content",
     )
-    with st.container(key="welmate_nav", horizontal=True, gap="small"):
-        for index, page in enumerate(pages):
-            key = "welmate_active_page" if page.url_path == pg.url_path else f"welmate_page_{index}"
-            with st.container(key=key):
-                st.page_link(page, width="stretch")
     with st.container(key="welmate_level", horizontal=True, horizontal_alignment="right"):
         if _current_level is not None:
             render_level_menu(_current_level)
         elif not (st.session_state.get("assess_started") or st.session_state.get("assess_finished")):
             render_assessment_entry()
+    with st.container(key="welmate_nav", horizontal=True, gap="small"):
+        for index, page in enumerate(pages):
+            key = "welmate_active_page" if page.url_path == pg.url_path else f"welmate_page_{index}"
+            with st.container(key=key):
+                st.page_link(page, width="stretch")
     st.html(f'<img class="welmate-market-art" src="{market_art}" alt="">')
 
 pg.run()
