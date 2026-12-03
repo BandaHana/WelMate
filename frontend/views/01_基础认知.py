@@ -215,29 +215,25 @@ def _render_ai_assistant():
         history.append(("assistant", reply))
 
 
-with st.container(key="learning_header"):
-    st.title("基础理财认知", anchor=False, text_alignment="center")
+with st.container(key="learning_header", horizontal=True, vertical_alignment="center", horizontal_alignment="distribute"):
+    st.title("基础理财认知", anchor=False, width="content")
     ai_enabled = st.session_state.get("ai_enabled", False)
-    with st.container(horizontal=True, horizontal_alignment="center"):
-        if st.button(
-            "收起问答" if ai_enabled else "AI 智能问答",
-            key="ai_toggle", type="secondary" if ai_enabled else "primary",
-        ):
-            st.session_state.ai_enabled = not ai_enabled
-            st.rerun()
+    if st.button(
+        "收起问答" if ai_enabled else "AI 智能问答",
+        key="ai_toggle", type="secondary" if ai_enabled else "primary",
+    ):
+        st.session_state.ai_enabled = not ai_enabled
+        st.rerun()
 
 # ── 初始化会话状态 ──
 if "chat_history" not in st.session_state:
     st.session_state.chat_history = []  # 页面最下方最多保留一次问答记录 [(role, content), ...]
 
 # ── 知识库检索对话框 ──
-with st.form("kb_search_form", border=False):
-    chat_col, btn_col = st.columns([5, 1.25], gap="small")
-    with chat_col:
-        user_input = st.text_input("输入你感兴趣的理财知识点", placeholder="例如：复利、资产配置、基金定投……", label_visibility="collapsed")
-
-    with btn_col:
-        send = st.form_submit_button("搜索知识", type="primary", use_container_width=True)
+with st.container(key="knowledge_search"), st.form("kb_search_form", border=False):
+    chat_col, btn_col = st.columns([5, 1.25], gap="small", vertical_alignment="bottom")
+    user_input = chat_col.text_input("输入你感兴趣的理财知识点", placeholder="例如：复利、资产配置、基金定投……")
+    send = btn_col.form_submit_button("搜索知识", type="primary", width="stretch")
 
 if send and user_input.strip():
     with st.spinner("正在查询知识库……"):
@@ -392,70 +388,73 @@ for i, (role, payload) in enumerate(st.session_state.chat_history):
     with st.container(key=f"knowledge_reader_{i}_{card_id}", border=True):
         _render_knowledge_card(payload, learned_card_ids, scope=f"reader_{i}")
 
-with st.container(key="recommend_controls"):
-    st.subheader("推荐学习")
-    with st.container(horizontal=True, vertical_alignment="bottom"):
-        st.selectbox("学习主题", ["全部"] + themes, key="learning_theme", width=240)
-        refresh_requested = st.button("换一批", type="tertiary")
-_signature = (_user_level, st.session_state.learning_theme)
-theme_changed = st.session_state.get("recommend_signature") != _signature
-if theme_changed:
-    st.session_state.shown_topic_ids = []
-    st.session_state.recommend_signature = _signature
+with st.container(key="learning_workspace"):
+    with st.container(key="learning_recommendations"):
+        with st.container(key="recommend_controls"):
+            st.subheader("推荐学习")
+            with st.container(horizontal=True, vertical_alignment="bottom"):
+                st.selectbox("学习主题", ["全部"] + themes, key="learning_theme", width=240)
+                refresh_requested = st.button("换一批", type="tertiary")
+        _signature = (_user_level, st.session_state.learning_theme)
+        theme_changed = st.session_state.get("recommend_signature") != _signature
+        if theme_changed:
+            st.session_state.shown_topic_ids = []
+            st.session_state.recommend_signature = _signature
 
-st.session_state.setdefault("recommended_chapters", {})
-if theme_changed or refresh_requested or not st.session_state.get("recommend_topics"):
-    for topic in st.session_state.get("recommend_topics", []):
-        st.session_state[f"recommendation_{topic['id']}"] = False
-        st.session_state.pop(f"quiz_visible_recommend_{topic['id']}", None)
-    st.session_state.recommended_chapters.clear()
-    with st.spinner("正在为你推荐学习话题……"):
-        st.session_state.recommend_topics = _fetch_recommend()
+        st.session_state.setdefault("recommended_chapters", {})
+        if theme_changed or refresh_requested or not st.session_state.get("recommend_topics"):
+            for topic in st.session_state.get("recommend_topics", []):
+                st.session_state[f"recommendation_{topic['id']}"] = False
+                st.session_state.pop(f"quiz_visible_recommend_{topic['id']}", None)
+            st.session_state.recommended_chapters.clear()
+            with st.spinner("正在为你推荐学习话题……"):
+                st.session_state.recommend_topics = _fetch_recommend()
 
-recommend_topics = st.session_state.recommend_topics
-if not recommend_topics:
-    st.info("当前主题暂无推荐内容，可调整主题或搜索知识点。")
-else:
-    with st.container(key="recommend_cards"):
-        for topic in recommend_topics:
-            origin_id = topic["id"]
-            expander_key = f"recommendation_{origin_id}"
-            summary = (topic.get("summary") or "").split("。", 1)[0]
-            preview = summary[:54] + ("…" if len(summary) > 54 else "。") if summary else ""
-            metadata = " · ".join(value for value in (topic.get("module_theme"), topic.get("difficulty")) if value)
-            label = f"**{topic['title']}**" + "".join(f"  \n{text}" for text in (metadata, preview) if text)
-            panel = st.expander(label, key=expander_key, on_change=_toggle_recommendation, args=(topic, expander_key))
-            if panel.open:
-                card = st.session_state.recommended_chapters.get(origin_id, topic)
-                with panel, st.container(key=f"knowledge_reader_recommend_{origin_id}_{card['id']}"):
-                    _render_knowledge_card(card, learned_card_ids, scope=f"recommend_{origin_id}", origin_id=origin_id)
+        recommend_topics = st.session_state.recommend_topics
+        if not recommend_topics:
+            st.info("当前主题暂无推荐内容，可调整主题或搜索知识点。")
+        else:
+            with st.container(key="recommend_cards", gap=None):
+                for topic in recommend_topics:
+                    origin_id = topic["id"]
+                    expander_key = f"recommendation_{origin_id}"
+                    summary = (topic.get("summary") or "").split("。", 1)[0]
+                    preview = summary[:54] + ("…" if len(summary) > 54 else "。") if summary else ""
+                    metadata = " / ".join(value for value in (topic.get("module_theme"), topic.get("difficulty")) if value)
+                    label = f"**{topic['title']}**" + "".join(f"  \n{text}" for text in (metadata, preview) if text)
+                    panel = st.expander(label, key=expander_key, on_change=_toggle_recommendation, args=(topic, expander_key))
+                    if panel.open:
+                        card = st.session_state.recommended_chapters.get(origin_id, topic)
+                        with panel, st.container(key=f"knowledge_reader_recommend_{origin_id}_{card['id']}"):
+                            _render_knowledge_card(card, learned_card_ids, scope=f"recommend_{origin_id}", origin_id=origin_id)
 
-last_read = st.session_state.get("last_read_card")
-if not last_read and progress:
-    last_read = next((record for record in progress["records"] if record.get("title")), None)
-if last_read:
-    with st.container(key="continue_learning", border=True):
-        st.caption("上次阅读" if st.session_state.get("last_read_card") else "最近已学")
-        st.markdown(f"**{last_read['title']}**")
-        metadata = " · ".join(value for value in (last_read.get("module_theme"), last_read.get("difficulty")) if value)
-        if metadata:
-            st.caption(metadata)
-        if st.button("继续学习", key="resume_knowledge_card"):
-            _open_card(last_read["card_id"])
+    with st.container(key="reading_history"):
+        last_read = st.session_state.get("last_read_card")
+        if not last_read and progress:
+            last_read = next((record for record in progress["records"] if record.get("title")), None)
+        if last_read:
+            with st.container(key="continue_learning", border=True):
+                st.caption("上次阅读" if st.session_state.get("last_read_card") else "最近已学")
+                st.markdown(f"**{last_read['title']}**")
+                metadata = " / ".join(value for value in (last_read.get("module_theme"), last_read.get("difficulty")) if value)
+                if metadata:
+                    st.caption(metadata)
+                if st.button("继续学习", key="resume_knowledge_card"):
+                    _open_card(last_read["card_id"])
+
+        with st.expander("我的学习记录", expanded=True):
+            if progress is None:
+                st.caption("暂时无法加载学习记录")
+            else:
+                st.write(f"已学习 {progress['total']} 个知识点")
+                for record in progress["records"]:
+                    card_id = record["card_id"]
+                    title = record.get("title") or card_id
+                    difficulty = record.get("difficulty") or "难度未知"
+                    if st.button(f"回看：{title}", key=f"review_card_{card_id}"):
+                        _open_card(card_id)
+                    st.caption(f"{difficulty} · {record['learned_at']}")
 
 # ── 底部知识来源声明 ──
 st.divider()
 st.caption("知识来源：《个人理财》、《货币经济学》、《西方经济学》等经典教材")
-
-with st.expander("我的学习记录"):
-    if progress is None:
-        st.caption("暂时无法加载学习记录")
-    else:
-        st.write(f"已学习 {progress['total']} 个知识点")
-        for record in progress["records"]:
-            card_id = record["card_id"]
-            title = record.get("title") or card_id
-            difficulty = record.get("difficulty") or "难度未知"
-            if st.button(f"回看：{title}", key=f"review_card_{card_id}"):
-                _open_card(card_id)
-            st.caption(f"{difficulty} · {record['learned_at']}")

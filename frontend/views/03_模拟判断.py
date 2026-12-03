@@ -63,10 +63,10 @@ def show_case(case):
     metadata = [case['theme'], case['difficulty'], kind]
     if case['historical']:
         metadata.append(f"判断日期 {case['decision_at']}")
-    st.caption(' · '.join(metadata))
+    st.caption(' / '.join(metadata))
 
     with st.container(key='case_workspace'):
-        with st.container(border=True):
+        with st.container(key='case_material', border=True):
             st.markdown('#### 情境与资料')
             st.write(case['background'])
             if case['known_information'] != case['background']:
@@ -76,50 +76,51 @@ def show_case(case):
                 with st.expander('查看题面来源', type='compact'):
                     show_source_links(case['sources'], f'{key}_prompt')
 
-        feedback = state['feedback']
-        if feedback:
-            st.markdown('#### 作答复盘')
-            status = st.success if feedback['correct'] else st.info
-            status(f"本次得分 {feedback['score']} / 10")
-            show_feedback(feedback)
-            topic_links(case['theme'], key)
-            if st.button('再练一次', key=f'{key}_retry'):
-                st.session_state[key] = {'attempt_id': str(uuid4()), 'feedback': None}
-                st.rerun()
-            return
-
-        with st.form(f"{key}_{state['attempt_id']}_form"):
-            st.markdown('#### 作答')
-            questions = [
-                ('判断 · 4 分', 'question', 'options', 'choice'),
-                ('事实识别 · 3 分', 'fact_question', 'fact_options', 'fact_choice'),
-                ('判断依据与风险意识 · 3 分', 'reason_question', 'reason_options', 'reason_choice'),
-            ]
-            selections = {}
-            for label, question, options, field in questions:
-                st.markdown(f'**{label}**')
-                selections[field] = st.radio(
-                    case[question], case[options], index=None,
-                    format_func=lambda item: f"{item['key']}. {item['label']}",
-                )
-            send = st.form_submit_button('提交判断', type='primary', width='stretch')
-
-        if send:
-            if any(item is None for item in selections.values()):
-                st.warning('请完成判断、事实识别和主要依据三项选择。')
+        with st.container(key='case_response'):
+            feedback = state['feedback']
+            if feedback:
+                st.markdown('#### 作答复盘')
+                status = st.success if feedback['correct'] else st.info
+                status(f"本次得分 {feedback['score']} / 10")
+                show_feedback(feedback)
+                topic_links(case['theme'], key)
+                if st.button('再练一次', key=f'{key}_retry'):
+                    st.session_state[key] = {'attempt_id': str(uuid4()), 'feedback': None}
+                    st.rerun()
                 return
-            try:
-                response = api.post(f'{URL}/answer', json={
-                    'case_id': case['id'],
-                    'attempt_id': state['attempt_id'],
-                    **{field: item['key'] for field, item in selections.items()},
-                }, timeout=10)
-                response.raise_for_status()
-                state['feedback'] = response.json()
-            except Exception:
-                st.error('提交失败，请重试。')
-            else:
-                st.rerun()
+
+            with st.form(f"{key}_{state['attempt_id']}_form"):
+                st.markdown('#### 作答')
+                questions = [
+                    ('判断（4 分）', 'question', 'options', 'choice'),
+                    ('事实识别（3 分）', 'fact_question', 'fact_options', 'fact_choice'),
+                    ('判断依据与风险意识（3 分）', 'reason_question', 'reason_options', 'reason_choice'),
+                ]
+                selections = {}
+                for label, question, options, field in questions:
+                    st.markdown(f'**{label}**')
+                    selections[field] = st.radio(
+                        case[question], case[options], index=None,
+                        format_func=lambda item: f"{item['key']}. {item['label']}",
+                    )
+                send = st.form_submit_button('提交判断', type='primary', width='stretch')
+
+            if send:
+                if any(item is None for item in selections.values()):
+                    st.warning('请完成判断、事实识别和主要依据三项选择。')
+                    return
+                try:
+                    response = api.post(f'{URL}/answer', json={
+                        'case_id': case['id'],
+                        'attempt_id': state['attempt_id'],
+                        **{field: item['key'] for field, item in selections.items()},
+                    }, timeout=10)
+                    response.raise_for_status()
+                    state['feedback'] = response.json()
+                except Exception:
+                    st.error('提交失败，请重试。')
+                else:
+                    st.rerun()
 
 
 def render_practice():
@@ -199,8 +200,8 @@ def render_history():
         topic_links(review['theme'], f'review_{i}')
 
 
-st.title('模拟案例判断', anchor=False, text_alignment='center')
-practice, history = st.tabs(['案例作答', '我的练习记录'])
+st.title('模拟案例判断', anchor=False)
+practice, history = st.tabs(['案例作答', '我的练习记录'], key='simulation_tabs')
 with practice:
     render_practice()
 with history:

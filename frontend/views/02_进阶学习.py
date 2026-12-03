@@ -21,16 +21,15 @@ def show_video_card(video, saved):
     bvid = video['bvid']
     learning_topics = video.get('learning_topics', [])
     actions = [('completed', '已学完'), ('favorite', '收藏'), ('later', '稍后再学')]
-    st.subheader(video["title"])
-    st.caption(
-        ' · '.join([video['creator'], video['duration'], video['level'], *learning_topics])
-    )
-    marks = [label for field, label in actions if saved.get(field)]
-    if marks:
-        st.caption(' · '.join(marks))
+    with st.container(key=f"video_summary_{bvid}", gap="small"):
+        st.subheader(video["title"])
+        st.caption(" / ".join([video["creator"], video["duration"], video["level"], *learning_topics]))
+        marks = [label for field, label in actions if saved.get(field)]
+        if marks:
+            st.caption("、".join(marks))
 
-    with st.container(horizontal=True, gap="small"):
-        st.link_button("前往观看", video["url"], type="primary")
+    with st.container(key=f"video_actions_{bvid}", horizontal=True, gap="xsmall"):
+        st.link_button("前往观看", video["url"])
         for field, label in actions:
             marked = saved.get(field, False)
             if st.button(f"{'取消' if marked else '标记'}{label}", key=f"{bvid}_{field}", type="tertiary"):
@@ -63,7 +62,7 @@ def show_video_card(video, saved):
             topic_links(tag, f"video_{bvid}_{tag}")
 
 
-st.title("进阶理财学习", anchor=False, text_alignment="center")
+st.title("进阶理财学习", anchor=False)
 
 # 获取后端视频数据
 try:
@@ -138,7 +137,7 @@ if videos:
             )
         ]
 
-    st.caption(f"显示 {len(filtered_videos)} 个视频 · 共收录 {len(videos)} 个")
+    st.caption(f"显示 {len(filtered_videos)} 个视频，共收录 {len(videos)} 个")
 
     # 视频卡片
     if not filtered_videos:
@@ -148,9 +147,9 @@ if videos:
             st.info(f'「{shared}」暂无视频，可继续查看相关知识或案例。')
         if shared != '全部':
             topic_links(shared, 'empty_video')
-    with st.container(key="video_results"):
+    with st.container(key="video_results", gap=None):
         for video in filtered_videos:
-            with st.container(border=True):
+            with st.container(key=f"video_entry_{video['bvid']}", gap="small"):
                 show_video_card(video, states.get(video["bvid"], {}))
 else:
     st.warning("当前没有可展示的视频资源。")

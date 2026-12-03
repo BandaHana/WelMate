@@ -15,9 +15,29 @@
 
 ## 快速启动
 
+### 桌面启动器
+
+Windows 运行 `py launcher.py`，Linux 运行 `python3 launcher.py`。需要带 Tkinter 的 Python。启动器使用已安装的 `uv` 同步锁定依赖，也可以直接使用已准备好的项目虚拟环境。
+
+在窗口中点击「启动」，等状态变为运行中后点击「打开财伴」。「关闭服务」会停止该窗口启动的前后端，退出窗口也会停止它们。桌面启动使用单进程后端和固定的项目端口配置。
+
+可填写 DeepSeek、智谱 GLM、Kimi、通义千问或 Tushare 的密钥，再点击「保存到本机」。Windows 保存在 `%LOCALAPPDATA%\WelMate\api-keys.json`，Linux 保存在 `$XDG_CONFIG_HOME/WelMate/api-keys.json`（默认 `~/.config/WelMate/api-keys.json`）。这是本机用户目录中的明文文件，保存过程不联网。留空并保存可从桌面配置中移除对应密钥。已保存的非空值在下次桌面启动时优先于现有环境和 `.env`。用户调用在线问答或行情时，WelMate 会向所选服务商提交认证所需的密钥。
+
+### 终端启动
+
+macOS 和 Linux 也可在安装 `uv` 后用以下命令管理后台服务。
+
+```bash
+./start.sh
+./stop.sh
+```
+
+启动会按锁文件同步依赖，等前后端就绪后显示地址。关闭只作用于当前项目目录中由 `start.sh` 启动的实例。运行日志在 `.welmate/welmate.log`。
+
+需要在终端查看实时日志时，可前台启动。
+
 ```bash
 uv sync --frozen
-cp .env.example .env
 uv run python main.py --check
 uv run python main.py
 ```
@@ -26,7 +46,7 @@ uv run python main.py
 
 `main.py` 检查配置、依赖和端口，等后端就绪后再启动前端。按 `Ctrl+C` 停止服务。设置 `DEV_RELOAD=true` 可开启后端开发重载。
 
-在 `.env` 中配置端口、模型和数据库。前端默认按 `API_PORT` 连接本机后端，也可以用 `API_BASE_URL` 指定地址。SQLite 默认使用项目根目录的 `finaca.db`。
+需要修改默认配置时，可将 `.env.example` 复制为 `.env`，再设置端口、模型和数据库。前端默认按 `API_PORT` 连接本机后端，也可以用 `API_BASE_URL` 指定地址。SQLite 默认使用项目根目录的 `finaca.db`。
 
 ## 外部服务
 
@@ -92,6 +112,8 @@ Qwen 默认连接百炼北京地域。使用其他地域的 Key 时，将 `DASHS
 ## 项目结构
 
 ```text
+launcher.py                   图形界面启停、本地密钥配置
+start.sh / stop.sh            macOS 和 Linux 后台启停
 main.py                       本地启动、检查、进程管理
 backend/app.py                路由、建表及资料就绪
 backend/models.py             知识、记录、案例、行情缓存模型
