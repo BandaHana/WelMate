@@ -17,24 +17,36 @@
 
 ### 桌面启动器
 
-Windows 运行 `py launcher.py`，Linux 运行 `python3 launcher.py`。需要带 Tkinter 的 Python。启动器使用已安装的 `uv` 同步锁定依赖，也可以直接使用已准备好的项目虚拟环境。
+在 WelMate 项目根目录运行以下命令。启动器需要带 Tkinter 的 Python。首次使用时，先安装 `uv`，启动器会按 `uv.lock` 安装项目依赖。已有可用的项目虚拟环境时也可以直接启动。
 
-在窗口中点击「启动」，等状态变为运行中后点击「打开财伴」。「关闭服务」会停止该窗口启动的前后端，退出窗口也会停止它们。桌面启动使用单进程后端和固定的项目端口配置。
+| 系统 | 命令 |
+|---|---|
+| Windows | `py launcher.py` |
+| Linux、macOS | `python3 launcher.py` |
 
-可填写 DeepSeek、智谱 GLM、Kimi、通义千问或 Tushare 的密钥，再点击「保存到本机」。Windows 保存在 `%LOCALAPPDATA%\WelMate\api-keys.json`，Linux 保存在 `$XDG_CONFIG_HOME/WelMate/api-keys.json`（默认 `~/.config/WelMate/api-keys.json`）。这是本机用户目录中的明文文件，保存过程不联网。留空并保存可从桌面配置中移除对应密钥。已保存的非空值在下次桌面启动时优先于现有环境和 `.env`。用户调用在线问答或行情时，WelMate 会向所选服务商提交认证所需的密钥。
+1. 点击「启动」，等待状态显示「正在运行」。
+2. 点击「打开财伴」，浏览器会打开前端。默认地址是 [http://127.0.0.1:8501](http://127.0.0.1:8501)。
+3. 点击「关闭服务」或直接退出启动器，停止该窗口启动的前后端。
+
+打不开窗口时，可用 `py -m tkinter`（Windows）或 `python3 -m tkinter`（Linux、macOS）检查 Tkinter。服务启动失败时，查看窗口提示的 `launcher.log`。
+
+### 在桌面启动器中保存 API Key
+
+知识检索和案例练习可以直接使用。需要在线问答或行情时，在启动器的「API Key 设置」里填写对应的 DeepSeek、智谱 GLM、Kimi、通义千问或 Tushare 密钥，再点击「保存到本机」。输入框默认遮挡密钥，保存后的设置在下次启动服务时生效。
+
+| 系统 | 本地密钥文件 |
+|---|---|
+| Windows | `%LOCALAPPDATA%\WelMate\api-keys.json` |
+| Linux | `$XDG_CONFIG_HOME/WelMate/api-keys.json`，默认 `~/.config/WelMate/api-keys.json` |
+| macOS | `~/Library/Application Support/WelMate/api-keys.json` |
+
+保存过程只写入本机用户目录的明文文件，全程离线。调用在线服务时，WelMate 使用对应密钥向服务商认证。清空字段并保存可删除该项桌面配置。桌面启动时，已保存的非空值优先于环境变量和 `.env`。该项留空时，沿用原有的环境变量或 `.env` 配置。
 
 ### 终端启动
 
-macOS 和 Linux 也可在安装 `uv` 后用以下命令管理后台服务。
+macOS 和 Linux 安装 `uv` 后，可运行 `./start.sh` 启动后台服务，再用 `./stop.sh` 关闭。脚本在前后端就绪后显示访问地址，运行日志在 `.welmate/welmate.log`。
 
-```bash
-./start.sh
-./stop.sh
-```
-
-启动会按锁文件同步依赖，等前后端就绪后显示地址。关闭只作用于当前项目目录中由 `start.sh` 启动的实例。运行日志在 `.welmate/welmate.log`。
-
-需要在终端查看实时日志时，可前台启动。
+要在 Windows、Linux 或 macOS 的终端查看实时日志，可以前台启动。
 
 ```bash
 uv sync --frozen
@@ -50,7 +62,7 @@ uv run python main.py
 
 ## 外部服务
 
-在「基础理财认知」打开「AI 智能问答」，选择服务商和模型。API Key 可以在页面输入，也可以配置在 `.env` 中。各服务商独立保留当前会话的对话和 Key。
+在「基础理财认知」打开「AI 智能问答」，选择服务商和模型。可在当前网页会话输入 API Key，也可在 [桌面启动器](#在桌面启动器中保存-api-key) 中保存，或写入 `.env` 供终端启动时使用。各服务商独立保留当前会话的对话和 Key。
 
 问答先查本地知识库，再将问题、最近 12 条对话消息和匹配资料交给所选模型流式回答。命中时展示资料来源。未命中时，模型按通用理财知识回答。模型不可用时，页面展示已匹配的本地资料或连接提示。
 
@@ -65,7 +77,7 @@ uv run python main.py
 
 Qwen 默认连接百炼北京地域。使用其他地域的 Key 时，将 `DASHSCOPE_BASE_URL` 设为对应地址。Kimi 以文本上下文传递历史对话。[阿里云地址说明](https://help.aliyun.com/zh/model-studio/base-url) · [Kimi Chat Completions 说明](https://platform.kimi.com/docs/api/chat)
 
-在 `.env` 中设置 `TUSHARE_TOKEN` 即可连接行情服务。日线、估值和公告分别使用对应的接口权限。
+填写桌面启动器中的「Tushare Token」或设置 `TUSHARE_TOKEN` 即可连接行情服务。日线、估值和公告分别使用对应的接口权限。
 
 ## 数据及持久化
 
@@ -135,7 +147,7 @@ Dockerfile / compose.yaml     本地容器准备
 
 ```bash
 uv run --no-sync python -m unittest discover -v
-uv run --no-sync python -m compileall -q backend frontend scripts main.py
+uv run --no-sync python -m compileall -q backend frontend scripts main.py launcher.py
 ```
 
 测试使用临时 SQLite 和模拟外部服务，覆盖用户隔离、重启持久化、作答快照和页面操作。
