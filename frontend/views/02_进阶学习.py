@@ -29,9 +29,34 @@ def show_video_card(video, saved):
     bvid = video['bvid']
     learning_topics = video.get('learning_topics', [])
     actions = [('completed', '已学完'), ('favorite', '收藏'), ('later', '稍后再学')]
-    marks = [label for field, label in actions if saved.get(field)]
+    with st.container(key=f"video_summary_{bvid}", gap="small"):
+        st.subheader(video["title"])
+        st.caption(" / ".join([video["creator"], video["duration"], video["level"], *learning_topics]))
+        marks = [label for field, label in actions if saved.get(field)]
+        if marks:
+            st.caption("、".join(marks))
 
-    with st.expander(video["title"], key=f"video_card_{bvid}", expanded=True):
+    with st.container(key=f"video_actions_{bvid}", horizontal=True, gap="xsmall"):
+        st.link_button("前往观看", video["url"])
+        for field, label in actions:
+            marked = saved.get(field, False)
+            if st.button(f"{'取消' if marked else '标记'}{label}", key=f"{bvid}_{field}", type="tertiary"):
+                try:
+                    result = httpx.put(f"{API_URL}/{bvid}/progress", json={field: not marked}, timeout=10)
+                    result.raise_for_status()
+                    st.session_state.video_progress_rev = st.session_state.get('video_progress_rev', 0) + 1
+                    st.rerun()
+                except Exception:
+                    st.error('学习状态保存失败，请重试。')
+
+    with st.expander("详情与延伸学习", type="compact"):
+        st.write(video["summary"])
+        if video.get("key_points"):
+            st.markdown("**核心知识点**")
+            for point in video.get("key_points", []):
+                st.markdown(f"- {point}")
+        if video.get('topics'):
+            st.caption('细分标签 · ' + '、'.join(video['topics']))
         st.caption(
             ' · '.join([video['creator'], video['duration'], video['level'], *learning_topics])
         )
@@ -71,7 +96,7 @@ def show_video_card(video, saved):
                 topic_links(tag, f"video_{bvid}_{tag}")
 
 
-st.title("进阶理财学习", anchor=False, text_alignment="center")
+st.title("进阶理财学习", anchor=False)
 
 # 获取后端视频数据
 try:
@@ -145,7 +170,7 @@ if videos:
             )
         ]
 
-    st.caption(f"显示 {len(filtered_videos)} 个视频 · 共收录 {len(videos)} 个")
+    st.caption(f"显示 {len(filtered_videos)} 个视频，共收录 {len(videos)} 个")
 
     # 视频卡片
     if not filtered_videos:
@@ -155,8 +180,9 @@ if videos:
             st.info(f'「{shared}」暂无视频，可继续查看相关知识或案例。')
         if shared != '全部':
             topic_links(shared, 'empty_video')
-    with st.container(key="video_results"):
+    with st.container(key="video_results", gap=None):
         for video in filtered_videos:
-            show_video_card(video, states.get(video["bvid"], {}))
+            with st.container(key=f"video_entry_{video['bvid']}", gap="small"):
+                show_video_card(video, states.get(video["bvid"], {}))
 else:
     st.warning("当前没有可展示的视频资源。")
