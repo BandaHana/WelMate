@@ -47,7 +47,7 @@ def show_video_card(video, saved):
             for point in video.get("key_points", []):
                 st.markdown(f"- {point}")
         if video.get('topics'):
-            st.caption('细分标签 · ' + '、'.join(video['topics']))
+            st.caption('细分标签：' + '、'.join(video['topics']))
         st.caption(
             f"{video['platform']} / {bvid}　核查：{video.get('checked_at') or '待核查'}"
             f"　发布：{video.get('published_at') or '待核查'}"
@@ -57,7 +57,7 @@ def show_video_card(video, saved):
         if video.get('audit_note'):
             st.caption(video['audit_note'])
         for tag in learning_topics[:2]:
-            st.caption(f'继续学习 · {tag}')
+            st.caption(f'继续学习：{tag}')
             topic_links(tag, f"video_{bvid}_{tag}")
 
 

@@ -319,7 +319,7 @@ def _render_knowledge_card(payload, learned_ids, *, scope, origin_id=None):
     card_id = payload.get("id")
     if title and (origin_id is None or card_id != origin_id):
         st.markdown(f"## {title}")
-    metadata = " · ".join(value for value in (payload.get("module_theme"), payload.get("difficulty")) if value)
+    metadata = " / ".join(value for value in (payload.get("module_theme"), payload.get("difficulty")) if value)
     if metadata:
         st.caption(metadata)
     if content:

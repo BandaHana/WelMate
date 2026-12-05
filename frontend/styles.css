@@ -1,8 +1,9 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom (Apple light clarity) · redesign: full
- * nav: single-row Apple bar with centered pill capsule tray · signature: 3-tier surface depth across learning, video, case, and decision sheets · states: loading, empty, error, full
- * paper: oklch(96.8% 0.003 260) · accent: oklch(54.0% 0.175 254) · display: system-ui · body: system-ui
- * axes: light/grotesk-sans/cool · posture: restrained · contrast: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: E, before screenshots showed double form borders and a bulky two-row header; collapsed header chrome into one Apple bar and separated pages into 3 clean depth tiers */
+/* Hallmark · checked: 2026-12-05 · shape: app screen · genre: modern-minimal (from prior stamp)
+ * built: Hallmark · theme: custom (Apple light clarity) · nav: single-row Apple bar with centered pill capsule tray · signature: 3-tier surface depth across learning, video, case, and decision sheets · states: loading, empty, error, full · axes: light/grotesk-sans/cool · posture: restrained · paper: oklch(96.8% 0.003 260) · accent: oklch(50.5% 0.175 254) · display: system-ui · body: system-ui · contrast: pass
+ * floor: 0 FAIL (static tier; render tier not run, no Chrome or puppeteer-core) · fixed: 4 (4, 26b, 40, 63) · redesign: polish · v2.0.0 */
+/* Hallmark · answered F3 · app headings are short Chinese page and section titles; balance keeps a two-line title from ending on a single character */
+/* Hallmark · answered F4 · the learning header AI toggle is a tonal accent-tint capsule so 搜索知识 stays the one filled primary on the page */
+/* Hallmark · answered F7 · the white sheet recipe is the locked 3-tier surface depth signature from design.md, shared by the learning, video, case and decision sheets */
 
 html,
 body {
@@ -105,25 +106,42 @@ body {
     max-width: none;
 }
 
-/* Focus rings appear immediately on keyboard navigation across native and BaseWeb controls. */
-.stApp :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline: 2px solid var(--color-focus);
-    outline-offset: 2px;
+/* Soft rounded Apple focus halos appear immediately on keyboard navigation across app, dialog, and popover controls. */
+:is(.stApp, [data-testid="stDialog"], [data-baseweb="popover"], [data-testid="stSelectboxVirtualDropdown"]) :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid transparent;
+    box-shadow: var(--shadow-focus-ring);
 }
 
-.stApp :is(input, textarea, [role="tab"], [data-testid="stMain"]):focus-visible {
-    outline-offset: -3px;
+:is(.stApp, [data-testid="stDialog"], [data-baseweb="popover"], [data-testid="stSelectboxVirtualDropdown"]) summary:focus-visible {
+    border-radius: var(--radius-input);
+}
+
+:is(.stApp, [data-testid="stDialog"], [data-baseweb="popover"], [data-testid="stSelectboxVirtualDropdown"]) :is([role="tab"], [role="option"]):focus-visible {
+    outline: 2px solid transparent;
+    border-radius: var(--radius-input);
+    box-shadow: var(--shadow-focus-ring-inset);
+}
+
+.stApp [data-testid="stMain"]:focus-visible {
+    outline: 2px solid transparent;
+    box-shadow: none;
+}
+
+:is(.stApp, [data-testid="stDialog"], [data-baseweb="popover"]) :is([data-testid="stRadioOption"], [data-baseweb="checkbox"]) input:is(:focus, :focus-visible) {
+    outline: 2px solid transparent;
+    box-shadow: none;
 }
 
 :where([data-testid="stRadioOption"], [data-baseweb="checkbox"]):has(input:focus-visible) {
-    outline: 2px solid var(--color-focus);
-    outline-offset: 2px;
+    outline: 2px solid transparent;
+    border-radius: var(--radius-input);
+    box-shadow: var(--shadow-focus-ring);
 }
 
 /* Unified crisp Apple fields (constant 1px hairline border) */
 .stApp :is([data-testid="stTextInputRootElement"], [data-testid="stTextAreaRootElement"]) {
     background-color: var(--color-surface);
-    border: var(--rule-hair) solid var(--color-rule-2);
+    border: var(--rule-hair) solid var(--color-field-edge);
     border-radius: var(--radius-input);
     color: var(--color-ink);
     transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
@@ -135,12 +153,13 @@ body {
 
 .stApp :is(
     [data-testid="stNumberInputContainer"],
-    [data-testid="stDateInputField"],
-    [data-testid="stSelectbox"] [data-baseweb="select"] > div
+    [data-testid="stDateInput"] [data-baseweb="input"],
+    [data-testid="stSelectbox"] [role="group"],
+    [data-baseweb="select"] > div
 ) {
     min-height: var(--welmate-control-h);
     background-color: var(--color-surface);
-    border: var(--rule-hair) solid var(--color-rule-2);
+    border: var(--rule-hair) solid var(--color-field-edge);
     border-radius: var(--radius-input);
     color: var(--color-ink);
     transition: border-color var(--dur-micro) var(--ease-out);
@@ -150,12 +169,59 @@ body {
     [data-testid="stTextInputRootElement"],
     [data-testid="stTextAreaRootElement"],
     [data-testid="stNumberInputContainer"],
-    [data-testid="stDateInputField"],
+    [data-testid="stDateInput"] [data-baseweb="input"],
+    [data-testid="stSelectbox"] [role="group"],
     [data-baseweb="select"] > div
-):has(:disabled, [aria-disabled="true"]) {
+):is(:has(:disabled, [aria-disabled="true"]), [data-disabled]) {
     opacity: 0.55;
     cursor: not-allowed;
     background-color: var(--color-paper-2);
+}
+
+@media (hover: hover) {
+    .stApp :is(
+        [data-testid="stTextInputRootElement"],
+        [data-testid="stTextAreaRootElement"],
+        [data-testid="stNumberInputContainer"],
+        [data-testid="stDateInput"] [data-baseweb="input"],
+        [data-testid="stSelectbox"] [role="group"],
+        [data-baseweb="select"] > div
+    ):not(:has(:disabled, [aria-disabled="true"])):not([data-disabled]):hover {
+        border-color: var(--color-muted);
+    }
+}
+
+:is(.stApp, [data-testid="stDialog"], [data-baseweb="popover"]) :is(
+    [data-testid="stTextInputRootElement"],
+    [data-testid="stTextAreaRootElement"],
+    [data-testid="stNumberInputContainer"],
+    [data-testid="stDateInput"] [data-baseweb="input"],
+    [data-testid="stSelectbox"] [role="group"],
+    [data-baseweb="select"] > div
+) :is(input, textarea, [tabindex], [role="combobox"]):is(:focus, :focus-visible),
+:is(.stApp, [data-testid="stDialog"], [data-baseweb="popover"]) [data-testid="stSelectbox"] [role="group"] button:is(:focus, :focus-visible) {
+    outline: 2px solid transparent;
+    box-shadow: none;
+}
+
+:is(.stApp, [data-testid="stDialog"], [data-baseweb="popover"]) :is(
+    [data-testid="stTextInputRootElement"],
+    [data-testid="stNumberInputContainer"]
+) button:focus-visible {
+    outline: 2px solid transparent;
+    box-shadow: var(--shadow-focus-ring-inset);
+}
+
+:is(.stApp, [data-testid="stDialog"], [data-baseweb="popover"]) :is(
+    [data-testid="stTextInputRootElement"],
+    [data-testid="stTextAreaRootElement"],
+    [data-testid="stNumberInputContainer"],
+    [data-testid="stDateInput"] [data-baseweb="input"],
+    [data-testid="stSelectbox"] [role="group"],
+    [data-baseweb="select"] > div
+):focus-within {
+    border-color: var(--color-accent);
+    box-shadow: var(--shadow-focus-ring);
 }
 
 /* ── Sleek Apple Top Bar (no outer box; single-row on desktop) ── */
@@ -267,8 +333,8 @@ body {
 }
 
 .st-key-welmate_nav [data-testid="stPageLink"] a:focus-visible {
-    outline: 2px solid var(--color-focus);
-    outline-offset: -3px;
+    outline: 2px solid transparent;
+    box-shadow: var(--shadow-focus-ring);
 }
 
 .st-key-welmate_level button {
@@ -336,8 +402,8 @@ body {
 }
 
 :is([data-testid^="stBaseButton-primary"], [data-testid="stBaseLinkButton-primary"]):not([disabled]):not([aria-disabled="true"]):focus-visible {
-    outline: 2px solid var(--color-focus);
-    outline-offset: 2px;
+    outline: 2px solid transparent;
+    box-shadow: var(--shadow-focus-ring);
 }
 
 :is([data-testid^="stBaseButton-secondary"], [data-testid="stBaseLinkButton-secondary"]) {
@@ -409,6 +475,11 @@ body {
     }
 }
 
+.st-key-learning_header [data-testid^="stBaseButton-primary"]:not([disabled]):not([aria-disabled="true"]):active {
+    background-color: var(--color-paper-3);
+    color: var(--color-ink);
+}
+
 /* ── Tier 3A: Full-width search & filter bars (shadow only, compact 12px radius) ── */
 :is(.st-key-knowledge_search, .st-key-video_filters, .st-key-case_filters, .st-key-stock_search_panel) {
     border: 0;
@@ -457,9 +528,10 @@ body {
 
 .st-key-continue_learning {
     border: 0;
-    border-radius: var(--radius-stock);
-    background-color: var(--color-paper);
-    padding: var(--space-md);
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+    border-radius: 0;
+    background-color: transparent;
+    padding: 0 0 var(--space-md);
     margin-block-end: var(--space-md);
 }
 
@@ -487,10 +559,22 @@ body {
 }
 
 .st-key-ai_transcript {
-    border: var(--rule-hair) solid var(--color-rule);
+    border: 0;
     border-radius: var(--radius-stock);
     background-color: var(--color-paper);
     padding: var(--space-sm);
+}
+
+.stApp .st-key-ai_workspace [data-testid="stExpander"] > details {
+    border: 0;
+    border-top: var(--rule-hair) solid var(--color-rule);
+    border-radius: 0;
+    background-color: transparent;
+}
+
+.stApp .st-key-ai_workspace [data-testid="stExpander"] summary {
+    padding-inline: 0;
+    background-color: transparent;
 }
 
 /* Workspaces */
@@ -527,6 +611,10 @@ body {
     .st-key-recommend_cards details > summary:not([data-testid="stExpanderDetails"] *):hover {
         background-color: var(--color-paper);
     }
+}
+
+.st-key-recommend_cards details > summary:not([data-testid="stExpanderDetails"] *):active {
+    background-color: var(--color-paper-2);
 }
 
 .st-key-recommend_cards details[open] > summary:not([data-testid="stExpanderDetails"] *) {
@@ -574,9 +662,9 @@ body {
 
 [class*="st-key-knowledge_reader_recommend_"] {
     box-shadow: none;
-    background-color: var(--color-surface-subtle);
-    padding: var(--space-md);
-    border-radius: var(--radius-stock);
+    background-color: transparent;
+    padding: var(--space-xs) 0 var(--space-md);
+    border-radius: 0;
 }
 
 .st-key-continue_learning [data-testid="stCaptionContainer"],
@@ -624,11 +712,27 @@ body {
     }
 }
 
+[class*="st-key-video_actions_"] [data-testid^="stBaseButton-tertiary"]:not([disabled]):active {
+    background-color: var(--color-paper-3);
+    color: var(--color-ink);
+}
+
 /* Tabs */
 :is(.st-key-decision_tab, .st-key-simulation_tabs) [role="tab"] {
     min-height: var(--welmate-touch-h);
     color: var(--color-muted);
     font-weight: 500;
+    transition: color var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+    :is(.st-key-decision_tab, .st-key-simulation_tabs) [role="tab"]:not([aria-selected="true"]):hover {
+        color: var(--color-ink);
+    }
+}
+
+:is(.st-key-decision_tab, .st-key-simulation_tabs) [role="tab"]:active {
+    color: var(--color-ink);
 }
 
 :is(.st-key-decision_tab, .st-key-simulation_tabs) [role="tab"][aria-selected="true"] {
@@ -752,6 +856,10 @@ body {
         background-color: var(--color-paper-2);
         border-color: var(--color-rule-2);
     }
+}
+
+:is(.st-key-ai_provider_cards, .st-key-ai_model_cards) [data-testid="stRadioOption"]:active {
+    background-color: var(--color-paper-3);
 }
 
 :is(.st-key-ai_provider_cards, .st-key-ai_model_cards) [data-testid="stRadioOption"]:is(:has(input:checked), [data-selected]) {

@@ -17,6 +17,7 @@
   --color-muted: oklch(52.0% 0.010 260);
   --color-rule: oklch(90.5% 0.006 260);
   --color-rule-2: oklch(83.0% 0.008 260);
+  --color-field-edge: oklch(64% 0.008 260);
   --color-accent: oklch(50.5% 0.175 254);
   --color-accent-hover: oklch(45.5% 0.175 254);
   --color-accent-active: oklch(40.5% 0.165 254);
@@ -38,6 +39,8 @@
   --shadow-sheet: 0 1px 2px oklch(20% 0.01 260 / 0.03), 0 8px 24px -10px oklch(20% 0.01 260 / 0.07);
   --shadow-float: 0 2px 6px oklch(20% 0.01 260 / 0.04), 0 14px 32px -14px oklch(20% 0.01 260 / 0.09);
   --shadow-pill: 0 1px 3px oklch(20% 0.01 260 / 0.09);
+  --shadow-focus-ring: 0 0 0 3px oklch(56.0% 0.185 254 / 0.24);
+  --shadow-focus-ring-inset: inset 0 0 0 2px oklch(56.0% 0.185 254 / 0.34);
   --tracking-display: -0.02em;
   --display-weight: 600;
   --welmate-page-width: 74rem;

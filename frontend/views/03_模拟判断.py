@@ -26,7 +26,7 @@ def show_source_links(sources, key):
 def show_feedback(feedback, *, show_prompt=False, key='current_feedback'):
     if show_prompt and feedback.get('known_information'):
         with st.expander('作答时的资料'):
-            st.caption(f"判断时点 · {feedback['decision_at']}")
+            st.caption(f"判断时点：{feedback['decision_at']}")
             st.write(feedback['known_information'])
             show_source_links(feedback.get('sources', []), f'{key}_known')
 
