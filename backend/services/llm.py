@@ -3,11 +3,10 @@ import os
 from dataclasses import dataclass
 from typing import Literal
 
-from openai import OpenAI
+from openai import APIStatusError, OpenAI
 from dotenv import load_dotenv
 
 load_dotenv()
-SYSTEM_PROMPT = '你是个人理财学习助手财伴。用通俗、冷静的语言解释金融知识，说明结论依据和适用条件。非金融问题请引导回理财学习。'
 ProviderName = Literal['deepseek', 'glm', 'kimi', 'qwen']
 DEFAULT_PROVIDER: ProviderName = 'deepseek'
 
@@ -49,6 +48,36 @@ class ModelUnavailable(RuntimeError):
     pass
 
 
+class ToolsUnsupported(ModelUnavailable):
+    pass
+
+
+@dataclass
+class ToolCall:
+    id: str = ''
+    name: str = ''
+    arguments: str = ''
+
+
+@dataclass(frozen=True)
+class ToolTurn:
+    calls: list[ToolCall]
+    content: str | None
+    reasoning_content: str | None
+
+    def assistant_message(self):
+        message = {
+            'role': 'assistant', 'content': self.content,
+            'tool_calls': [
+                {'id': call.id, 'type': 'function', 'function': {'name': call.name, 'arguments': call.arguments}}
+                for call in self.calls
+            ],
+        }
+        if self.reasoning_content is not None:
+            message['reasoning_content'] = self.reasoning_content
+        return message
+
+
 def _get_client(api_key=None, *, provider: ProviderName = DEFAULT_PROVIDER):
     config = PROVIDERS[provider]
     key = (api_key or '').strip() or os.getenv(config.api_key_env, '').strip()
@@ -67,7 +96,8 @@ def supports_reasoning_effort(provider: ProviderName, model: str) -> bool:
     return provider == 'deepseek' or model in PROVIDERS[provider].reasoning_models
 
 
-def _completion_kwargs(*, model, reasoning_effort, messages, stream, provider=DEFAULT_PROVIDER):
+def _completion_kwargs(*, model, reasoning_effort, messages, stream, provider=DEFAULT_PROVIDER,
+                       tools=None, tool_choice=None):
     model = model or default_model(provider)
     result = dict(model=model, messages=messages, stream=stream)
     if reasoning_effort and supports_reasoning_effort(provider, model):
@@ -76,32 +106,88 @@ def _completion_kwargs(*, model, reasoning_effort, messages, stream, provider=DE
         result['reasoning_effort'] = reasoning_effort
         if provider in ('deepseek', 'glm'):
             result['extra_body'] = {'thinking': {'type': 'enabled'}}
+    if tools:
+        result['tools'] = tools
+        if tool_choice:
+            result['tool_choice'] = tool_choice
     return result
 
 
-def complete(messages, *, model=None, api_key=None, reasoning_effort=None, provider=DEFAULT_PROVIDER):
+def _model_error(error, tools):
+    if tools and isinstance(error, APIStatusError) and error.status_code in (400, 422):
+        detail = error.message.lower()
+        if any(term in detail for term in ('tool', 'function call', 'function_call', '工具')):
+            return ToolsUnsupported('当前模型未接受工具请求')
+    return ModelUnavailable('AI 服务暂不可用，请检查配置或稍后重试')
+
+
+def complete(messages, *, model=None, api_key=None, reasoning_effort=None, provider=DEFAULT_PROVIDER,
+             tools=None, tool_choice=None):
     try:
         with _get_client(api_key, provider=provider) as client:
             response = client.chat.completions.create(**_completion_kwargs(
                 model=model, reasoning_effort=reasoning_effort, messages=messages, stream=False, provider=provider,
+                tools=tools, tool_choice=tool_choice,
             ))
-            text = response.choices[0].message.content
-            if not text:
+            choice = response.choices[0]
+            message = choice.message
+            if tools and message.tool_calls:
+                if choice.finish_reason in ('length', 'content_filter') or any(
+                    call.type != 'function' for call in message.tool_calls
+                ):
+                    raise ModelUnavailable()
+                calls = [ToolCall(call.id, call.function.name, call.function.arguments) for call in message.tool_calls]
+                return ToolTurn(calls, message.content, getattr(message, 'reasoning_content', None))
+            if not message.content:
                 raise ModelUnavailable('模型返回空内容')
-            return text
-    except Exception:
-        raise ModelUnavailable('AI 服务暂不可用，请检查配置或稍后重试') from None
+            return message.content
+    except Exception as error:
+        raise _model_error(error, tools) from None
 
 
-def stream_completion(messages, *, model=None, api_key=None, reasoning_effort=None, provider=DEFAULT_PROVIDER):
+def stream_completion(messages, *, model=None, api_key=None, reasoning_effort=None, provider=DEFAULT_PROVIDER,
+                      tools=None, tool_choice=None):
+    calls = {}
+    content = []
+    reasoning = []
+    truncated = False
     try:
         with _get_client(api_key, provider=provider) as client:
             with client.chat.completions.create(**_completion_kwargs(
                 model=model, reasoning_effort=reasoning_effort, messages=messages, stream=True, provider=provider,
+                tools=tools, tool_choice=tool_choice,
             )) as chunks:
                 for chunk in chunks:
-                    delta = chunk.choices[0].delta if chunk.choices else None
-                    if delta and delta.content:
+                    if not chunk.choices:
+                        continue
+                    choice = chunk.choices[0]
+                    truncated |= choice.finish_reason in ('length', 'content_filter')
+                    delta = choice.delta
+                    if delta is None:
+                        continue
+                    if delta.content:
+                        if tools:
+                            content.append(delta.content)
                         yield delta.content
-    except Exception:
-        raise ModelUnavailable('AI 服务暂不可用，请检查配置或稍后重试') from None
+                    if tools:
+                        thought = getattr(delta, 'reasoning_content', None)
+                        if thought is not None:
+                            reasoning.append(thought)
+                        for part in delta.tool_calls or ():
+                            if part.type not in (None, 'function'):
+                                raise ModelUnavailable()
+                            call = calls.setdefault(part.index, ToolCall())
+                            call.id += part.id or ''
+                            if part.function:
+                                call.name += part.function.name or ''
+                                call.arguments += part.function.arguments or ''
+        if calls:
+            if truncated:
+                raise ModelUnavailable()
+            yield ToolTurn(
+                [calls[index] for index in sorted(calls)],
+                ''.join(content) if content else None,
+                ''.join(reasoning) if reasoning else None,
+            )
+    except Exception as error:
+        raise _model_error(error, tools) from None
