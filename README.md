@@ -6,7 +6,7 @@
 |---|---|
 | 用户定级 | 通过自适应测评获得 L1 至 L3 的学习等级 |
 | 基础认知 | 按主题和等级查看推荐，用关键词或常见别名搜索知识卡片，沿前后节学习并回看已学记录 |
-| AI 问答 | 在固定对话区向 DeepSeek、智谱 GLM、Kimi 或通义千问提问，查看流式回答和资料来源 |
+| AI 问答 | 在固定对话区向理财 Agent 提问，可选 DeepSeek、智谱 GLM、Kimi 或通义千问，查看流式回答和资料来源 |
 | 进阶学习 | 按主题、等级和关键词筛选视频，收藏或标记为稍后再学、已完成 |
 | 模拟判断 | 根据历史资料或教学情境作答，查看判断、事实和依据三项评分，回看作答时的资料和反馈 |
 | 决策辅助 | 查询 A 股日线收盘资料和公告，管理关注列表，定位研报原文中的数字并核对手工指标 |
@@ -119,7 +119,9 @@ Qwen 默认连接百炼北京地域。使用其他地域的 Key 时，将 `DASHS
 | GET `/decision/watchlist`，PUT/DELETE `/decision/watchlist/{symbol}` | 关注列表和查看记录，保存时传 `{name}` |
 | POST `/decision/analyze-report`、`/decision/analyze` | `{content, source, symbol?}` 文本解析、用户指标核对 |
 
-流式问答通过 SSE 发送 `sources`、`delta`、可选的 `error` 和 `done`，事件内容为 JSON。旧版 `/decision/portfolio` 接口标记为弃用。
+问答 Agent 结合当前学习等级、对话历史和本地资料回答。资料不足时，模型可以调整关键词后调用本地知识库。复利测算由本地计算工具完成。每次请求最多执行两轮工具调用。模型拒绝初始工具请求时，Agent 会用普通问答重试。模型不可用时则返回已查到的本地资料。
+
+流式问答通过 SSE 发送 `sources`、`delta`、可选的 `error` 和 `done`，事件内容为 JSON。首次 `sources` 包含初始资料，后续 `sources` 只追加工具新查到的资料，引用编号按收到的顺序连续排列。旧版 `/decision/portfolio` 接口标记为弃用。
 
 ## 项目结构
 
@@ -133,7 +135,8 @@ backend/seed_knowledge.py      知识库哈希同步
 backend/services/             模型传输与共享词法检索
 backend/modules/assessment/   原题库及新增教学题
 backend/modules/learning/     知识、推荐、统一主题、视频
-backend/modules/chat/         知识检索与流式问答
+backend/modules/chat/         问答 HTTP 接口与 SSE 编码
+backend/modules/agent/        对话编排、提示词与本地工具
 backend/modules/simulation/   案例、资料截止日期及评分
 backend/modules/decision/     研报、指标、行情、关注列表
 frontend/                     页面、匿名标识、定级与跳转

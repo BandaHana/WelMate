@@ -209,7 +209,7 @@ class UITests(unittest.TestCase):
             next(b for b in at.button if b.key=='FormSubmitter:kb_search_form-搜索知识').click().run(timeout=15)
             self.assertTrue(any('复利' in x.value for x in at.markdown))
             self.assertTrue(any('理论出处' in x.value for x in at.caption))
-        self.run_page(None,action)
+        self.run_page(None, action)
 
     def test_recommendation_reads_and_navigates_inline(self):
         def action(at):
@@ -372,7 +372,7 @@ class UITests(unittest.TestCase):
                 sources.button[0].click().run(timeout=15)
                 self.assertFalse(at.session_state['ai_enabled'])
                 self.assertEqual(at.session_state['chat_history'][-1][1]['id'], 'INV-ch1-01')
-        self.run_page(None,action)
+        self.run_page(None, action)
 
     def test_ai_provider_switch_keeps_history_and_key_separate(self):
         calls = []

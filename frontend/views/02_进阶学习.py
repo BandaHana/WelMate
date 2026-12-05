@@ -49,8 +49,8 @@ def show_video_card(video, saved):
         if video.get('topics'):
             st.caption('细分标签 · ' + '、'.join(video['topics']))
         st.caption(
-            f"{video['platform']} · {bvid} · 核查：{video.get('checked_at') or '待核查'}"
-            f" · 发布：{video.get('published_at') or '待核查'}"
+            f"{video['platform']} / {bvid}　核查：{video.get('checked_at') or '待核查'}"
+            f"　发布：{video.get('published_at') or '待核查'}"
         )
         if video.get('audit_status') in {'pending', 'unconfirmed'}:
             st.caption('资料待核实')
@@ -88,7 +88,7 @@ if videos:
         )
     st.session_state.setdefault("video_level_filter", _user_level if _user_level in levels else "全部")
 
-    with st.container(key="video_filters", border=True):
+    with st.container(key="video_filters"):
         theme_col, level_col, search_col = st.columns([1, 0.85, 1.6], gap="small")
         shared = theme_col.selectbox("学习主题", shared_topics, key="video_shared_theme")
         selected_level = level_col.selectbox("学习阶段", ["全部", *levels], key="video_level_filter")
