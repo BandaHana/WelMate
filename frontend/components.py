@@ -59,15 +59,15 @@ def show_developing_placeholder(module_name: str):
         <div style="
             text-align: center;
             padding: 80px 20px;
-            background: #f8f9fa;
-            border-radius: 16px;
-            border: 2px dashed #d0d0d0;
+            background: var(--color-paper-2);
+            border-radius: var(--radius-card);
+            border: 2px dashed var(--color-rule);
             margin-top: 40px;
         ">
             <h1 style="font-size: 48px; margin-bottom: 8px;">开发中</h1>
-            <h2 style="color: #555; font-weight: 400;">{module_name} 模块</h2>
-            <h3 style="color: #888; font-weight: 300; margin-top: 0;">正在开发中，敬请期待</h3>
-            <p style="color: #aaa; font-size: 14px; margin-top: 32px;">
+            <h2 style="color: var(--color-ink-2); font-weight: 400;">{module_name} 模块</h2>
+            <h3 style="color: var(--color-muted); font-weight: 400; margin-top: 0;">正在开发中，敬请期待</h3>
+            <p style="color: var(--color-muted); font-size: 14px; margin-top: 32px;">
                 预计将在下个版本上线
             </p>
         </div>
@@ -240,7 +240,7 @@ def _render_intro() -> None:
     # 只要引导页渲染过，本次会话内就不要再因为页面切换而反复自动弹出。
     st.session_state.assess_intro_seen = True
 
-    st.write("约 5–8 道选择题，难度随作答调整。完成后会按学习等级推荐内容。")
+    st.write("约 5 至 8 道选择题，难度随作答调整。完成后会按学习等级推荐内容。")
     st.button(
         "开始测试",
         type="primary",
@@ -250,7 +250,7 @@ def _render_intro() -> None:
     if st.button("暂不测试，先随便看看", type="tertiary", use_container_width=True):
         _dismiss_assessment()
         st.rerun()
-    st.caption("随时可以在侧边栏重新测试；等级只保存在你自己的浏览器里。")
+    st.caption("随时可以在页面顶部重新测试；等级只保存在你自己的浏览器里。")
 
 
 def _render_question() -> None:
@@ -260,7 +260,7 @@ def _render_question() -> None:
         return
 
     st.caption(
-        f"第 {s.assess_question_count if s.assess_awaiting_next else s.assess_question_count + 1} 题（共约 5–8 题）"
+        f"第 {s.assess_question_count if s.assess_awaiting_next else s.assess_question_count + 1} 题（共约 5 至 8 题）"
         f" · 当前难度 {q['difficulty']}"
     )
     st.markdown(f"### {q['stem']}")
@@ -325,13 +325,14 @@ def _render_result() -> None:
         _dismiss_assessment()
         st.rerun()
 
-    st.caption("结果只用于内容推荐；可在侧边栏随时重新测试。")
+    st.caption("结果只用于内容推荐；可在页面顶部随时重新测试。")
 
 
 def render_assessment_entry() -> None:
     """让跳过引导的用户随时开始定级。"""
-    if st.button("开始定级测试", type="tertiary"):
+    if st.button("开始定级测试", key="header_start_assessment", type="tertiary"):
         st.session_state.assess_intro_seen = False
+        st.session_state.assess_retest_requested = True
         st.rerun()
 
 

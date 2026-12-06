@@ -27,14 +27,15 @@ def _svg_data_uri(path: Path) -> str:
 
 assets = Path(__file__).with_name("assets")
 brand_mark = _svg_data_uri(assets / "welmate-mark.svg")
-market_art = _svg_data_uri(assets / "welmate-market.svg")
 
 st.set_page_config(
     page_title="WelMate 财伴",
     page_icon=brand_mark,
     layout="wide",
 )
-st.html(Path(__file__).with_name("styles.css"))
+for stylesheet in ("tokens.css", "base.css", "styles.css"):
+    st.html(Path(__file__).with_name(stylesheet))
+
 pages = [
     st.Page("views/01_基础认知.py", title="基础理财认知"),
     st.Page("views/02_进阶学习.py", title="进阶理财学习"),
@@ -45,11 +46,6 @@ pg = st.navigation(pages, position="hidden")
 ensure_learner()
 
 # ── 用户定级（首次访问弹窗） ───────────────────────────
-# 1. 自定义组件恢复浏览器等级后，将等级补到 session_state 和 URL。
-# 2. 若仍无等级（新用户），弹定级测试 dialog；完成后等级写入 query param + localStorage。
-# 3. 若等级已存在，同步到 localStorage 并在顶部显示等级入口。
-# 如果本次会话已经记住了等级，直接使用会话值；
-# 页面切换/rerun 时 session_state 仍在，优先使用它，避免 URL query 丢失导致重复弹窗。
 if not st.session_state.get("user_level"):
     hydrate_level_from_localstorage()
 _current_level = get_user_level()
@@ -82,6 +78,5 @@ with st.container(key="welmate_header", gap="small"):
             key = "welmate_active_page" if page.url_path == pg.url_path else f"welmate_page_{index}"
             with st.container(key=key):
                 st.page_link(page, width="stretch")
-    st.html(f'<img class="welmate-market-art" src="{market_art}" alt="">')
 
 pg.run()

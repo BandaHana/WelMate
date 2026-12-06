@@ -15,7 +15,7 @@ METRICS_TAB = '手工指标核对'
 
 def show_stock_quote(quote, *, include_volume=False):
     key = 'quote_card_search' if include_volume else 'quote_card_watchlist'
-    with st.container(border=True, key=key):
+    with st.container(key=key):
         st.subheader(f"{quote['name']}（{quote['symbol']}）")
         status = QUOTE_STATUS.get(quote['status'], quote['status'])
         delivery = QUOTE_DELIVERY.get(quote['delivery'], quote['delivery'])
@@ -98,14 +98,15 @@ stock_tab, report_tab, metrics_tab, watch_tab = st.tabs(
     key='decision_tab', on_change='rerun',
 )
 with report_tab:
-    st.caption('粘贴研报或上传 UTF-8 文本，提取摘要及待核实线索。')
-    with st.form('report_form'):
-        symbol_col, source_col = st.columns([1, 2], gap='small')
-        symbol = symbol_col.text_input('标的代码（可选）')
-        source = source_col.text_input('报告来源', value='用户提供研报文本')
-        upload=st.file_uploader('上传研报文本',type=['txt','md'])
-        content=st.text_area('研报正文',height=200,max_chars=50000)
-        send=st.form_submit_button('解析研报', type='primary')
+    with st.container(key='report_form_panel'):
+        st.caption('粘贴研报或上传 UTF-8 文本，提取摘要及待核实线索。')
+        with st.form('report_form', border=False):
+            symbol_col, source_col = st.columns([1, 2], gap='small')
+            symbol = symbol_col.text_input('标的代码（可选）')
+            source = source_col.text_input('报告来源', value='用户提供研报文本')
+            upload=st.file_uploader('上传研报文本',type=['txt','md'])
+            content=st.text_area('研报正文',height=200,max_chars=50000)
+            send=st.form_submit_button('解析研报', type='primary')
     if send:
         try:
             if upload and upload.size > 200000:
@@ -115,13 +116,16 @@ with report_tab:
             response.raise_for_status();st.session_state.report_result=response.json()
         except Exception:
             st.session_state.pop('report_result',None)
-            st.error('解析失败：请提供 20–50000 字的 UTF-8 研报文本及来源。')
+            st.error('解析失败：请提供 20 至 50000 字的 UTF-8 研报文本及来源。')
     result=st.session_state.get('report_result')
     if result:
         st.subheader('原文摘要');st.write(result['summary'])
-        for label, points in (('风险线索', result['risk_points']), ('改善线索', result['positive_points'])):
+        for clue_key, label, points in (
+            ('report_clues_risk', '风险线索', result['risk_points']),
+            ('report_clues_positive', '改善线索', result['positive_points']),
+        ):
             if points:
-                with st.container(border=True):
+                with st.container(key=clue_key):
                     st.markdown(f'**{label}**')
                     for point in points:
                         st.write(point)
@@ -138,26 +142,27 @@ with metrics_tab:
     if st.session_state.pop('metrics_prefilled', False):
         st.success('已带入日线收盘资料。核对已填资料后提交。')
     st.session_state.setdefault('metric_source', '用户手工录入')
-    with st.form('metrics_form'):
-        code_col, name_col = st.columns(2, gap='small')
-        symbol = code_col.text_input('标的代码', key='metric_symbol')
-        name = name_col.text_input('标的名称', key='manual_stock_name')
-        source_col, date_col = st.columns(2, gap='small')
-        source = source_col.text_input('数据来源', key='metric_source')
-        as_of = date_col.date_input('数据日期', key='metric_as_of')
-        imported = st.file_uploader(
-            '导入指标 JSON（可选）', type=['json'],
-            key=f"metrics_import_{st.session_state.get('metrics_import_revision', 0)}",
-            help='字段：symbol、name、source、as_of、price、change_pct、pe、industry_pe、roe、debt_ratio、shares',
-        )
-        values = {}
-        fields = [('price', '价格'), ('change_pct', '涨跌幅（%）'), ('pe', '市盈率'),
-                  ('industry_pe', '行业市盈率'), ('roe', 'ROE（%）'), ('debt_ratio', '资产负债率（%）')]
-        for start in (0, 3):
-            for column, (key, label) in zip(st.columns(3, gap='small'), fields[start:start + 3]):
-                values[key] = column.number_input(label, value=None, step=.1, key=f'metric_{key}')
-        shares=None
-        send=st.form_submit_button('核对指标', type='primary')
+    with st.container(key='metrics_form_panel'):
+        with st.form('metrics_form', border=False):
+            code_col, name_col = st.columns(2, gap='small')
+            symbol = code_col.text_input('标的代码', key='metric_symbol')
+            name = name_col.text_input('标的名称', key='manual_stock_name')
+            source_col, date_col = st.columns(2, gap='small')
+            source = source_col.text_input('数据来源', key='metric_source')
+            as_of = date_col.date_input('数据日期', key='metric_as_of')
+            imported = st.file_uploader(
+                '导入指标 JSON（可选）', type=['json'],
+                key=f"metrics_import_{st.session_state.get('metrics_import_revision', 0)}",
+                help='字段：symbol、name、source、as_of、price、change_pct、pe、industry_pe、roe、debt_ratio、shares',
+            )
+            values = {}
+            fields = [('price', '价格'), ('change_pct', '涨跌幅（%）'), ('pe', '市盈率'),
+                      ('industry_pe', '行业市盈率'), ('roe', 'ROE（%）'), ('debt_ratio', '资产负债率（%）')]
+            for start in (0, 3):
+                for column, (key, label) in zip(st.columns(3, gap='small'), fields[start:start + 3]):
+                    values[key] = column.number_input(label, value=None, step=.1, key=f'metric_{key}')
+            shares=None
+            send=st.form_submit_button('核对指标', type='primary')
     if send:
         try:
             payload=dict(symbol=symbol,name=name,source=source,as_of=as_of.isoformat(),shares=shares,**values)
@@ -202,7 +207,7 @@ with watch_tab:
     else:
         if watch['items']:
             with st.container(key='watchlist_details'):
-                with st.container(border=True):
+                with st.container(key='watchlist_selector'):
                     selected = st.selectbox(
                         '选择关注标的', watch['items'], format_func=lambda row: f"{row['name']}（{row['symbol']}）",
                     )
@@ -237,10 +242,12 @@ with watch_tab:
                     'symbol': '代码', 'source': '来源', 'as_of': '交易日期', 'viewed_at': '查看时间',
                 })
 with stock_tab:
-    with st.form('stock_search', border=False):
-        field, action = st.columns([4, 1.15], gap='small', vertical_alignment='bottom')
-        keyword = field.text_input('股票代码或名称', placeholder='例如：600519、贵州茅台')
-        search = action.form_submit_button('查询股票', type='primary', width='stretch')
+    with st.container(key='stock_search_panel'):
+        st.caption('输入六位 A 股代码或名称，查看 Tushare 未复权日线收盘与估值口径。')
+        with st.form('stock_search', border=False):
+            field, action = st.columns([4, 1.15], gap='small', vertical_alignment='bottom')
+            keyword = field.text_input('股票代码或名称', placeholder='例如：600519、贵州茅台')
+            search = action.form_submit_button('查询股票', type='primary', width='stretch')
     if search:
         st.session_state.pop('stock_result',None)
         st.session_state.pop('stock_announcements',None)

@@ -26,7 +26,7 @@ def show_source_links(sources, key):
 def show_feedback(feedback, *, show_prompt=False, key='current_feedback'):
     if show_prompt and feedback.get('known_information'):
         with st.expander('作答时的资料'):
-            st.caption(f"判断时点 · {feedback['decision_at']}")
+            st.caption(f"判断时点：{feedback['decision_at']}")
             st.write(feedback['known_information'])
             show_source_links(feedback.get('sources', []), f'{key}_known')
 
@@ -36,8 +36,8 @@ def show_feedback(feedback, *, show_prompt=False, key='current_feedback'):
             for column, part in zip(st.columns(len(scores), gap='small'), scores):
                 column.metric(part['dimension'], f"{part['score']} / {part['max_score']}")
 
-    for answer in feedback.get('answer_details', []):
-        with st.container(border=True):
+    for idx, answer in enumerate(feedback.get('answer_details', [])):
+        with st.container(key=f"{key}_answer_{idx}"):
             st.markdown(f"**{answer['dimension']}** · {answer['question']}")
             st.write('你的选择：' + answer['selected'])
             st.write('参考选择：' + answer['reference'])
@@ -66,7 +66,7 @@ def show_case(case):
     st.caption(' / '.join(metadata))
 
     with st.container(key='case_workspace'):
-        with st.container(key='case_material', border=True):
+        with st.container(key='case_material'):
             st.markdown('#### 情境与资料')
             st.write(case['background'])
             if case['known_information'] != case['background']:
@@ -89,7 +89,7 @@ def show_case(case):
                     st.rerun()
                 return
 
-            with st.form(f"{key}_{state['attempt_id']}_form"):
+            with st.form(f"{key}_{state['attempt_id']}_form", border=False):
                 st.markdown('#### 作答')
                 questions = [
                     ('判断（4 分）', 'question', 'options', 'choice'),
@@ -142,7 +142,7 @@ def render_practice():
     if hint in themes:
         st.session_state.case_theme_filter = hint
         reset_case_difficulty()
-    with st.container(key='case_filters', border=True):
+    with st.container(key='case_filters'):
         theme_col, difficulty_col, case_col = st.columns([1, 0.85, 2], gap='small')
         theme = theme_col.selectbox('案例主题', themes, key='case_theme_filter')
         difficulty = difficulty_col.selectbox('案例难度', difficulties, key='case_difficulty_filter')
@@ -168,9 +168,10 @@ def render_history():
         st.caption('记录暂时无法加载，请刷新重试。')
         return
 
-    attempts, passed = st.columns(2, gap='small', border=True)
-    attempts.metric('作答次数', history['total_attempts'])
-    passed.metric('满分率', f"{history['correct_rate']}%")
+    with st.container(key='history_stats'):
+        attempts, passed = st.columns(2, gap='small')
+        attempts.metric('作答次数', history['total_attempts'])
+        passed.metric('满分率', f"{history['correct_rate']}%")
     if not history['recent']:
         st.caption('完成第一道案例后，可在这里回看。')
         return
@@ -179,9 +180,9 @@ def render_history():
 
     def record_label(attempt_id):
         record = records[attempt_id]
-        return f"{record['title']} · {record['score']} 分 · {record['created_at']}"
+        return f"{record['title']}（{record['score']} 分，{record['created_at']}）"
 
-    with st.container(border=True):
+    with st.container(key='history_review_panel'):
         entry, action = st.columns([3, 1], gap='small', vertical_alignment='bottom')
         selected = entry.selectbox('回看一条记录', list(records), format_func=record_label)
         if action.button('查看记录解析', width='stretch'):

@@ -109,7 +109,7 @@ def _render_ai_assistant():
             path.stem: f"![](data:image/svg+xml;base64,{b64encode(path.read_bytes()).decode('ascii')})"
             for path in PROVIDER_LOGO_DIR.glob("*.svg")
         }
-        with st.container(key="ai_provider_cards", border=True):
+        with st.container(key="ai_provider_cards"):
             provider_id = st.radio(
                 "AI 服务商", provider_ids, index=default_index, key="ai_provider",
                 format_func=lambda name: f"{provider_icons.get(name, '')} {providers[name]['label']}".lstrip(),
@@ -126,7 +126,7 @@ def _render_ai_assistant():
         selected_models = st.session_state.setdefault("ai_selected_models", {})
         previous_model = selected_models.get(provider_id)
         saved_keys = st.session_state.setdefault("ai_provider_keys", {})
-        with st.container(key="ai_model_cards", border=True):
+        with st.container(key="ai_model_cards"):
             model_id = st.radio(
                 "AI 模型", model_ids, index=model_ids.index(previous_model) if previous_model in models else 0,
                 key=f"ai_model_{provider_id}", horizontal=True, on_change=_remind_key_check, width="stretch",
@@ -156,7 +156,7 @@ def _render_ai_assistant():
 
     history = st.session_state.setdefault(f"ai_chat_history{suffix}", [])
     history_sources = st.session_state.setdefault(f"ai_sources{suffix}", {})
-    transcript = st.container(height=360, border=True, key="ai_transcript", autoscroll=True)
+    transcript = st.container(height=360, border=False, key="ai_transcript", autoscroll=True)
     with transcript:
         empty_history = st.empty()
         if not history:
@@ -317,7 +317,7 @@ def _render_knowledge_card(payload, learned_ids, *, scope, origin_id=None):
     card_id = payload.get("id")
     if title and (origin_id is None or card_id != origin_id):
         st.markdown(f"## {title}")
-    metadata = " · ".join(value for value in (payload.get("module_theme"), payload.get("difficulty")) if value)
+    metadata = " / ".join(value for value in (payload.get("module_theme"), payload.get("difficulty")) if value)
     if metadata:
         st.caption(metadata)
     if content:
@@ -373,7 +373,7 @@ for i, (role, payload) in enumerate(st.session_state.chat_history):
         continue
 
     card_id = payload.get("id", "") if isinstance(payload, dict) else ""
-    with st.container(key=f"knowledge_reader_{i}_{card_id}", border=True):
+    with st.container(key=f"knowledge_reader_{i}_{card_id}"):
         _render_knowledge_card(payload, learned_card_ids, scope=f"reader_{i}")
 
 with st.container(key="learning_workspace"):
@@ -421,7 +421,7 @@ with st.container(key="learning_workspace"):
         if not last_read and progress:
             last_read = next((record for record in progress["records"] if record.get("title")), None)
         if last_read:
-            with st.container(key="continue_learning", border=True):
+            with st.container(key="continue_learning"):
                 st.caption("上次阅读" if st.session_state.get("last_read_card") else "最近已学")
                 st.markdown(f"**{last_read['title']}**")
                 metadata = " / ".join(value for value in (last_read.get("module_theme"), last_read.get("difficulty")) if value)
