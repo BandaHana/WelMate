@@ -64,9 +64,8 @@ class UITests(unittest.TestCase):
             next(b for b in at.button if b.label == '重新测试').click().run(timeout=15)
             next(b for b in at.button if b.label == '开始测试').click().run(timeout=15)
             at.radio[0].set_value(at.radio[0].options[0]).run(timeout=15)
-            next(b for b in at.button if b.label == '提交答案').click().run(timeout=15)
-            self.assertEqual(at.session_state['assess_question_count'], 1)
             next(b for b in at.button if b.label == '下一题').click().run(timeout=15)
+            self.assertEqual(at.session_state['assess_question_count'], 1)
             self.assertIsNotNone(at.session_state['assess_current_question'])
             self.assertEqual(at.session_state['user_level'], 'L2')
 

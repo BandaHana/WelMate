@@ -11,7 +11,7 @@ import streamlit as st
 import httpx
 
 from frontend.config import api_url
-from frontend.assessment import init_state, submit, advance, should_finish
+from frontend.assessment import DIFFICULTY_SEQUENCE, TOTAL_QUESTIONS, init_state, submit, advance, result_level
 
 ASSESSMENT_API = api_url("assessment")
 _LEVELS = ["L1", "L1.5", "L2", "L2.5", "L3"]
@@ -168,33 +168,23 @@ def _grade_answer(qid: str, answer_letter: str) -> dict | None:
         return None
 
 
-def _next_level_label() -> str:
-    return _VALUE_LEVEL[st.session_state.assess_current_level]
-
-
 def _start_assessment() -> None:
     _init_assessment_state()
     s = st.session_state
     s.assess_started = True
-    s.assess_current_question = _fetch_question("L2")
+    s.assess_current_question = _fetch_question(DIFFICULTY_SEQUENCE[0])
 
 
-def _submit_current(given_letter: str) -> None:
-    """判当前题：更新等级/连对连错，把反馈存起来，但不切下一题。
-
-    成功判分时计数并排除已答题；重复提交不改变状态。
-    """
+def _submit_and_advance(given_letter: str) -> None:
+    """提交当前答案并直接切入下一题（最后一题则结束定级）。"""
     submit(st.session_state, given_letter, _grade_answer)
-
-
-def _advance_to_next() -> None:
     advance(st.session_state, _fetch_question)
 
 
 def _retry_assessment() -> None:
     s = st.session_state
     if s.assess_current_question is None:
-        s.assess_current_question = _fetch_question(_next_level_label())
+        s.assess_current_question = _fetch_question(DIFFICULTY_SEQUENCE[s.assess_question_count])
     else:
         s.assess_loading_error = None
 
@@ -240,7 +230,7 @@ def _render_intro() -> None:
     # 只要引导页渲染过，本次会话内就不要再因为页面切换而反复自动弹出。
     st.session_state.assess_intro_seen = True
 
-    st.write("约 5 至 8 道选择题，难度随作答调整。完成后会按学习等级推荐内容。")
+    st.write("共 8 道选择题，从易到难。答完后按答对题数定级并推荐内容。")
     st.button(
         "开始测试",
         type="primary",
@@ -259,58 +249,35 @@ def _render_question() -> None:
     if q is None:
         return
 
-    st.caption(
-        f"第 {s.assess_question_count if s.assess_awaiting_next else s.assess_question_count + 1} 题（共约 5 至 8 题）"
-        f" · 当前难度 {q['difficulty']}"
-    )
+    current_no = s.assess_question_count + 1
+    st.caption(f"第 {current_no} / {TOTAL_QUESTIONS} 题")
     st.markdown(f"### {q['stem']}")
 
     options = q["options"]
     label_to_letter = {f"{o['letter']}) {o['text']}": o["letter"] for o in options}
 
-    disabled = s.assess_awaiting_next
     chosen_label = st.radio(
         "请选择一个答案",
         options=list(label_to_letter.keys()),
         index=None,
         label_visibility="collapsed",
         key=f"assess_option_{q['id']}",
-        disabled=disabled,
     )
 
-    fb = s.assess_current_feedback
-    if not s.assess_awaiting_next:
-        st.button(
-            "提交答案",
-            type="primary",
-            use_container_width=True,
-            disabled=chosen_label is None,
-            on_click=_submit_current,
-            args=(label_to_letter.get(chosen_label, ""),),
-        )
-    else:
-        if fb is not None:
-            if fb["correct"]:
-                st.success(f"回答正确（{fb['given']}）")
-            else:
-                st.error(
-                    f"你的选择是 {fb['given']}，参考答案是 {fb['correct_letter']}。"
-                )
-            if fb["explanation"]:
-                st.write(f"**解析**　{fb['explanation']}")
-
-        last_question = should_finish(s)
-        st.button(
-            "查看结果" if last_question else "下一题",
-            type="primary",
-            use_container_width=True,
-            on_click=_advance_to_next,
-        )
+    last_question = current_no >= TOTAL_QUESTIONS
+    st.button(
+        "查看结果" if last_question else "下一题",
+        type="primary",
+        use_container_width=True,
+        disabled=chosen_label is None,
+        on_click=_submit_and_advance,
+        args=(label_to_letter.get(chosen_label, ""),),
+    )
 
 
 def _render_result() -> None:
     s = st.session_state
-    level = _VALUE_LEVEL[s.assess_current_level]
+    level = result_level(s.assess_correct_count)
     meta = LEVEL_META[level]
     total = s.assess_question_count
     correct = s.assess_correct_count
