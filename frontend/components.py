@@ -318,7 +318,7 @@ def _render_result() -> None:
     with st.container(border=True, key="assessment_result"):
         st.header(f"{level} · {meta['label']}", anchor=False)
         st.caption(f"共 {total} 题，答对 {correct} 题")
-        st.write(meta['desc'])
+        st.write(f"说明：你当前的学习水平大致为「{meta['label']}」——{meta['desc']}")
 
     if st.button("开始学习", type="primary", use_container_width=True):
         persist_level(level)

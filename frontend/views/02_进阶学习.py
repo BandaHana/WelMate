@@ -104,15 +104,14 @@ if videos:
 
     filtered_videos = videos
     try:
-        progress = httpx.cached_get_json(
-            API_URL + '/progress',
-            learner_id=st.session_state.learner_id,
-            rev=st.session_state.get('video_progress_rev', 0),
-            timeout=10,
-        )
-        states = {r['bvid']: r for r in progress['records']}
+        progress = httpx.get(API_URL + '/progress', timeout=10)
+        progress.raise_for_status()
+        states = {r['bvid']: r for r in progress.json()['records']}
     except Exception:
         states = {}; st.warning('学习记录暂时无法加载。')
+    video_save_error = st.session_state.pop('video_save_error', None)
+    if video_save_error:
+        st.error(video_save_error)
     if shared != '全部':
         filtered_videos = [v for v in filtered_videos if shared in v.get('learning_topics', [])]
     theme_has_videos = bool(filtered_videos)

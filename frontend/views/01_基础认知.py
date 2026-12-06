@@ -256,17 +256,9 @@ if ai_enabled:
 # ── 获取推荐选项（存 session_state，只有点「换一批」才刷新） ──
 def _fetch_recommend():
     try:
-        topics = httpx.cached_get_json(
-            f"{LEARNING_API}/recommend",
-            learner_id=st.session_state.learner_id,
-            params={
-                "count": 3,
-                "level": _user_level or "",
-                "theme": st.session_state.get("learning_theme", "全部").replace("全部", ""),
-                "exclude": ",".join(st.session_state.get("shown_topic_ids", [])),
-            },
-            timeout=5,
-        )["topics"]
+        resp = httpx.get(f"{LEARNING_API}/recommend", params={"count":3, "level":_user_level or "", "theme":st.session_state.get("learning_theme", "全部").replace("全部", ""), "exclude":",".join(st.session_state.get("shown_topic_ids", []))}, timeout=5)
+        resp.raise_for_status()
+        topics = resp.json()["topics"]
         st.session_state.shown_topic_ids = (st.session_state.get("shown_topic_ids", []) + [t["id"] for t in topics])[-100:]
         return topics
     except Exception:
@@ -290,12 +282,9 @@ if _review:
         st.warning('相关知识暂时无法加载，可用主题筛选或关键词继续学习。')
 
 try:
-    progress = httpx.cached_get_json(
-        f"{LEARNING_API}/progress",
-        learner_id=st.session_state.learner_id,
-        rev=st.session_state.get("progress_rev", 0),
-        timeout=5,
-    )
+    response = httpx.get(f"{LEARNING_API}/progress", timeout=5)
+    response.raise_for_status()
+    progress = response.json()
 except Exception:
     progress = None
 
@@ -358,7 +347,6 @@ def _render_knowledge_card(payload, learned_ids, *, scope, origin_id=None):
         except Exception:
             st.error("学习记录保存失败，请重试")
         else:
-            st.session_state.progress_rev = st.session_state.get("progress_rev", 0) + 1
             st.rerun()
 
     if theory_source:

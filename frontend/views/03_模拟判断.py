@@ -142,6 +142,7 @@ def render_practice():
     if hint in themes:
         st.session_state.case_theme_filter = hint
         reset_case_difficulty()
+        st.success(f"已为你筛选「{hint}」主题的案例")
     with st.container(key='case_filters'):
         theme_col, difficulty_col, case_col = st.columns([1, 0.85, 2], gap='small')
         theme = theme_col.selectbox('案例主题', themes, key='case_theme_filter')
