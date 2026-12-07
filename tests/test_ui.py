@@ -137,7 +137,7 @@ class UITests(unittest.TestCase):
                 from backend.modules.decision.market import DataUnavailable
                 external.side_effect=DataUnavailable('not_configured','尚未配置 TUSHARE_TOKEN')
                 next(b for b in at.button if b.label=='查看关注标的资料').click().run(timeout=15)
-                self.assertEqual(at.session_state['stock_result']['symbol'],'600519.SH')
+                self.assertEqual(at.session_state['watch_result']['symbol'],'600519.SH')
                 watch = next(tab for tab in at.tabs if tab.label == '关注列表')
                 self.assertTrue(any('尚未配置' in x.value for x in watch.info))
                 self.assertFalse(watch.metric)
@@ -161,7 +161,7 @@ class UITests(unittest.TestCase):
                 next(b for b in at.button if b.label == '查看关注标的资料').click().run(timeout=15)
                 get_quote.assert_called_once()
 
-            self.assertEqual(at.session_state['stock_result'], quote)
+            self.assertEqual(at.session_state['watch_result'], quote)
             watch = next(tab for tab in at.tabs if tab.label == '关注列表')
             self.assertEqual(
                 {metric.label: metric.value for metric in watch.metric},

@@ -224,7 +224,7 @@ with watch_tab:
                         try:
                             response = api.get(f"{URL}/stocks/{selected['symbol']}", timeout=60)
                             response.raise_for_status()
-                            st.session_state.stock_result = response.json()
+                            st.session_state.watch_result = response.json()
                         except Exception:
                             st.error('资料获取失败，请重试。')
                         else:
@@ -238,7 +238,7 @@ with watch_tab:
                         else:
                             st.rerun()
             with detail_col:
-                loaded = st.session_state.get('stock_result', {})
+                loaded = st.session_state.get('watch_result', {})
                 if loaded.get('symbol') == selected['symbol']:
                     show_stock_quote(loaded)
                 else:
