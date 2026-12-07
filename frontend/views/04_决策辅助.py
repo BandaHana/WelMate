@@ -51,13 +51,14 @@ def show_stock_quote(quote, *, include_volume=False):
             st.warning(warning)
 
         if price is not None:
-            with st.expander('成交量与指标口径' if include_volume else '指标口径'):
-                st.caption(f"获取时间：{quote.get('fetched_at') or '未知'}")
-                if include_volume:
+            if include_volume:
+                with st.expander('成交量'):
                     for field, label in [('volume_lots', '成交量（手）'), ('volume_change_pct', '相对前一有数据交易日成交量变化（%）')]:
                         value = quote.get(field)
                         st.write(f"{label}：{value if value is not None else '资料缺失'}")
                     st.caption('成交量变化用于描述交易活跃度。')
+            with st.expander('指标口径'):
+                st.caption(f"获取时间：{quote.get('fetched_at') or '未知'}")
                 st.caption('涨跌幅以除权昨收为基准。比较 PE/PB 时应核对行业、利润质量和报告口径，亏损时常规 PE 比较不适用。')
 
 
@@ -99,7 +100,7 @@ stock_tab, report_tab, metrics_tab, watch_tab = st.tabs(
 )
 with report_tab:
     with st.container(key='report_form_panel'):
-        st.caption('粘贴研报或上传 UTF-8 文本，提取摘要及待核实线索。')
+        st.caption('粘贴研报正文或上传 UTF-8 文本（.txt / .md），支持 20–50,000 字，提取摘要及待核实线索。')
         with st.form('report_form', border=False):
             symbol_col, source_col = st.columns([1, 2], gap='small')
             symbol = symbol_col.text_input('标的代码（可选）')
@@ -119,7 +120,9 @@ with report_tab:
             st.error('解析失败：请提供 20 至 50000 字的 UTF-8 研报文本及来源。')
     result=st.session_state.get('report_result')
     if result:
-        st.subheader('原文摘要');st.write(result['summary'])
+        st.subheader('摘要')
+        st.write(result['summary'])
+        st.caption(f"来源：{result['source']} · {result['method']}")
         for clue_key, label, points in (
             ('report_clues_risk', '风险线索', result['risk_points']),
             ('report_clues_positive', '改善线索', result['positive_points']),
@@ -129,12 +132,14 @@ with report_tab:
                     st.markdown(f'**{label}**')
                     for point in points:
                         st.write(point)
+        if not result['risk_points'] and not result['positive_points']:
+            st.info('本次未提取到明显的风险或改善线索，可结合下方原文数字自行核对。')
         with st.expander('核对原文依据'):
             st.dataframe(result['evidence'],hide_index=True)
+            st.caption('证据编号对应摘要和线索中的 [E#]，可在原文中按编号回查句子与位置。')
         with st.expander('原文数字与上下文'):
             st.dataframe(result.get('numbers',[]),hide_index=True)
             st.caption('最多展示前 100 个原文数字与单位；报告期和财务含义仍需结合上下文核对。')
-        st.caption(result['method']+' · '+result['source'])
         st.info(result['suggestion'])
         topic_text = ' '.join([result['summary'], *result['risk_points'], *result['positive_points']])
         show_related_topics(topic_text, 'report')
@@ -206,16 +211,20 @@ with watch_tab:
         st.error('关注记录暂时无法加载，请重试。')
     else:
         if watch['items']:
-            with st.container(key='watchlist_details'):
-                with st.container(key='watchlist_selector'):
-                    selected = st.selectbox(
-                        '选择关注标的', watch['items'], format_func=lambda row: f"{row['name']}（{row['symbol']}）",
-                    )
-                    if st.button('查看关注标的资料', type='primary', width='stretch'):
+            selector_col, detail_col = st.columns([1, 1.6], gap='small')
+            with selector_col:
+                st.caption('已关注')
+                for row in watch['items']:
+                    st.write(f"{row['name']}（{row['symbol']}）")
+                selected = st.selectbox(
+                    '选择关注标的', watch['items'], format_func=lambda row: f"{row['name']}（{row['symbol']}）",
+                )
+                with st.container(horizontal=True, gap='small'):
+                    if st.button('查看关注标的资料', type='primary'):
                         try:
                             response = api.get(f"{URL}/stocks/{selected['symbol']}", timeout=60)
                             response.raise_for_status()
-                            st.session_state.stock_result = response.json()
+                            st.session_state.watch_result = response.json()
                         except Exception:
                             st.error('资料获取失败，请重试。')
                         else:
@@ -228,12 +237,12 @@ with watch_tab:
                             st.error('移除失败，请重试。')
                         else:
                             st.rerun()
-                with st.container(key='watchlist_quote'):
-                    loaded = st.session_state.get('stock_result', {})
-                    if loaded.get('symbol') == selected['symbol']:
-                        show_stock_quote(loaded)
-                    else:
-                        st.info('选择标的后，点击「查看关注标的资料」。')
+            with detail_col:
+                loaded = st.session_state.get('watch_result', {})
+                if loaded.get('symbol') == selected['symbol']:
+                    show_stock_quote(loaded)
+                else:
+                    st.info('选择标的后，点击「查看关注标的资料」。')
         else:
             st.info('添加一个标的，开始记录关注。')
         if watch['recent_views']:

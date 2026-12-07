@@ -64,9 +64,8 @@ class UITests(unittest.TestCase):
             next(b for b in at.button if b.label == '重新测试').click().run(timeout=15)
             next(b for b in at.button if b.label == '开始测试').click().run(timeout=15)
             at.radio[0].set_value(at.radio[0].options[0]).run(timeout=15)
-            next(b for b in at.button if b.label == '提交答案').click().run(timeout=15)
-            self.assertEqual(at.session_state['assess_question_count'], 1)
             next(b for b in at.button if b.label == '下一题').click().run(timeout=15)
+            self.assertEqual(at.session_state['assess_question_count'], 1)
             self.assertIsNotNone(at.session_state['assess_current_question'])
             self.assertEqual(at.session_state['user_level'], 'L2')
 
@@ -138,7 +137,7 @@ class UITests(unittest.TestCase):
                 from backend.modules.decision.market import DataUnavailable
                 external.side_effect=DataUnavailable('not_configured','尚未配置 TUSHARE_TOKEN')
                 next(b for b in at.button if b.label=='查看关注标的资料').click().run(timeout=15)
-                self.assertEqual(at.session_state['stock_result']['symbol'],'600519.SH')
+                self.assertEqual(at.session_state['watch_result']['symbol'],'600519.SH')
                 watch = next(tab for tab in at.tabs if tab.label == '关注列表')
                 self.assertTrue(any('尚未配置' in x.value for x in watch.info))
                 self.assertFalse(watch.metric)
@@ -162,7 +161,7 @@ class UITests(unittest.TestCase):
                 next(b for b in at.button if b.label == '查看关注标的资料').click().run(timeout=15)
                 get_quote.assert_called_once()
 
-            self.assertEqual(at.session_state['stock_result'], quote)
+            self.assertEqual(at.session_state['watch_result'], quote)
             watch = next(tab for tab in at.tabs if tab.label == '关注列表')
             self.assertEqual(
                 {metric.label: metric.value for metric in watch.metric},
